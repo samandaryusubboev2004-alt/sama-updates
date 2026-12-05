@@ -1,0 +1,130 @@
+{
+ "version": "0.2.0",
+ "min_base": "0.2.0",
+ "notes": "Zapis, kamera tanlash, avto-yangilanish",
+ "date": "2026-12-05T20:55:14Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.2.0/",
+ "installer_url": "",
+ "files": [
+  {
+   "path": "panel/CSXS/manifest.xml",
+   "sha256": "13ba59cf4f90b8286db0cf26e39c328010de286689726a40880af0790cbeae4a",
+   "size": 1628
+  },
+  {
+   "path": "panel/css/style.css",
+   "sha256": "6a78e034f6300e5c7675260473a87ca3ac056fd58dbc58c7cbb68c7c8de586f9",
+   "size": 16558
+  },
+  {
+   "path": "panel/index.html",
+   "sha256": "81881f518eac2c348abd27cef8d4addca3c3f487e14bf5d0b98564e8a5165218",
+   "size": 911
+  },
+  {
+   "path": "panel/js/app.js",
+   "sha256": "a0267c526782a70d7b2912ca297cada8e25270a1dcf2e28551494765944835c0",
+   "size": 47610
+  },
+  {
+   "path": "panel/js/demo.js",
+   "sha256": "9ef4d15df10b76dee8f9625f4d84d3edec257da05b3a217750473c1ec2f0c054",
+   "size": 6916
+  },
+  {
+   "path": "panel/js/engine.js",
+   "sha256": "e67f0611d40c12919be65dcceb4a6cf7cd3f7d4ae9b99580710816dc60d37aeb",
+   "size": 12213
+  },
+  {
+   "path": "panel/js/update.js",
+   "sha256": "3e28081130c580358645cf9fb468c82e2f4c88f3adb0e7daf07432b077dc9a77",
+   "size": 10772
+  },
+  {
+   "path": "panel/jsx/host.jsx",
+   "sha256": "c12582cb264a4c055b4f58b0371435a8d0af6258a2d39da12e11b520d8c391e5",
+   "size": 2777
+  },
+  {
+   "path": "panel/version.json",
+   "sha256": "5bf12994274638eba22a57057e1173cdd1f3b248b0fda7d801f64a5df3c3b230",
+   "size": 21
+  },
+  {
+   "path": "engine/sama_engine/__init__.py",
+   "sha256": "b94bdb83139420b9581afc2430cfc53c6a4a8fee4a916c9fce75c4229cf65ac8",
+   "size": 156
+  },
+  {
+   "path": "engine/sama_engine/__main__.py",
+   "sha256": "06c9c2bcb21fb34e49544725cf995b6ed3ad97a6d663fd9f796caf57e393665f",
+   "size": 14208
+  },
+  {
+   "path": "engine/sama_engine/audio.py",
+   "sha256": "464fa9158b300079c87631391cf7808be240ba4dddcefc76221b4b5c0fd0f40e",
+   "size": 2770
+  },
+  {
+   "path": "engine/sama_engine/cache.py",
+   "sha256": "8bad0624c1663bb4c97ed6ae80bb09a9aa8671077548494813e327c38e9cc0bf",
+   "size": 1645
+  },
+  {
+   "path": "engine/sama_engine/cleanup.py",
+   "sha256": "5c9dae0a59b2a0228a47365e4cf758b3828e8d91079955f4f9829cfac753e9ba",
+   "size": 1312
+  },
+  {
+   "path": "engine/sama_engine/multicam.py",
+   "sha256": "2d2671944d0c6401130dc1863ec70f28f656e3e3056644476ca9c1c1def73032",
+   "size": 7817
+  },
+  {
+   "path": "engine/sama_engine/music.py",
+   "sha256": "12ae4d6fe8aaef9f17702251a14c986970a28881334ef20d7619ec276921c971",
+   "size": 5147
+  },
+  {
+   "path": "engine/sama_engine/probe.py",
+   "sha256": "f2d02b50b981513d1d43dd03b6418ccd8d8aa1500b2cb270d21d096ec2ffb749",
+   "size": 4589
+  },
+  {
+   "path": "engine/sama_engine/sections.py",
+   "sha256": "9439ff79b0764bfecfa405ec0544f7ba5564361d364a942c6de1ad764cdcc59a",
+   "size": 10197
+  },
+  {
+   "path": "engine/sama_engine/smart_cut.py",
+   "sha256": "c983e773478122e578afe88fb5542d070cdb0da8fcab8bfa12a5d9817cbecc85",
+   "size": 5317
+  },
+  {
+   "path": "engine/sama_engine/sync.py",
+   "sha256": "8c3ba6b4f7952bd9098b75c7bf77de38089504f375354629a4b62636cf205bd5",
+   "size": 14922
+  },
+  {
+   "path": "engine/sama_engine/tools.py",
+   "sha256": "bf95068af8913aa48004c335cacb0ffe3205f262bfc8bd23e34f06989371c816",
+   "size": 707
+  },
+  {
+   "path": "engine/sama_engine/trailer.py",
+   "sha256": "5aa83c5e10e1184b25d93b76e5bc86a40c20be485d29c342ce5527ee8bc60b7d",
+   "size": 8532
+  },
+  {
+   "path": "engine/sama_engine/video_analysis.py",
+   "sha256": "72a2c3e771b3ddd15e4ea9fc2b7c2f2a9aaf9e0d5e775a61edf40ddd0bc8e5f6",
+   "size": 4867
+  },
+  {
+   "path": "engine/sama_engine/xml_export.py",
+   "sha256": "775ac663bb4884dcad4b13a780678d4571c64783d669fb8d9b5cc07b400cefc3",
+   "size": 17820
+  }
+ ]
+}
