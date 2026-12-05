@@ -1,35 +1,35 @@
 {
- "version": "0.2.0",
+ "version": "0.3.0",
  "min_base": "0.2.0",
- "notes": "Zapis, kamera tanlash, avto-yangilanish",
- "date": "2026-12-05T20:55:14Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.2.0/",
+ "notes": "Yangi dizayn: bosh sahifa, salomlashuv, tarif, sozlamalar",
+ "date": "2026-12-05T21:38:00Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.3.0/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "13ba59cf4f90b8286db0cf26e39c328010de286689726a40880af0790cbeae4a",
+   "sha256": "e62b3ce57031f5dfd8c95bb794b24ec8e558ff83e7b7dcbf65150761a375c45d",
    "size": 1628
   },
   {
    "path": "panel/css/style.css",
-   "sha256": "6a78e034f6300e5c7675260473a87ca3ac056fd58dbc58c7cbb68c7c8de586f9",
-   "size": 16558
+   "sha256": "2467c9eeddd631dae897bb1edf0bf66580841daf75e540ddaf505535edd9f34b",
+   "size": 20362
   },
   {
    "path": "panel/index.html",
-   "sha256": "81881f518eac2c348abd27cef8d4addca3c3f487e14bf5d0b98564e8a5165218",
-   "size": 911
+   "sha256": "70277c5e56b2233829631387df6e184d5b06c59777ca04c9a232fd7b82319df6",
+   "size": 447
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "a0267c526782a70d7b2912ca297cada8e25270a1dcf2e28551494765944835c0",
-   "size": 47610
+   "sha256": "2185f4d5f96ad649a5a338f79180d4acea550d2a903122593c7c0ef1b207e7ec",
+   "size": 71650
   },
   {
    "path": "panel/js/demo.js",
-   "sha256": "9ef4d15df10b76dee8f9625f4d84d3edec257da05b3a217750473c1ec2f0c054",
-   "size": 6916
+   "sha256": "f5d0a9f7bdf36d2a26bbbc17acbfe74c6d412495211dd47c61286c6fb232ec26",
+   "size": 6911
   },
   {
    "path": "panel/js/engine.js",
@@ -48,12 +48,12 @@
   },
   {
    "path": "panel/version.json",
-   "sha256": "5bf12994274638eba22a57057e1173cdd1f3b248b0fda7d801f64a5df3c3b230",
+   "sha256": "a28b9fbf8bea26bea3cb84a119dbccd943fb8273edd73e14ccdf4dadad358a28",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "b94bdb83139420b9581afc2430cfc53c6a4a8fee4a916c9fce75c4229cf65ac8",
+   "sha256": "7472567780cae86475d8c7aa4e65f0c289bc025f29e6702ad474f1570b34a772",
    "size": 156
   },
   {
