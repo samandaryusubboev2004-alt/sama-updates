@@ -416,10 +416,28 @@ def _mutual_refine(clips: list[Clip], placed: dict[int, Placed]) -> None:
     placed[id(anchor)].method = "ovoz (langar)"
 
 
+def fmt_offset(sec: float) -> str:
+    """Soat farqi: +83.2 -> "1 daq 23 s oldinda"."""
+    a = abs(sec)
+    if a < 0.5:
+        return "bir xil"
+    m, x = divmod(int(round(a)), 60)
+    h, m = divmod(m, 60)
+    t = (f"{h} soat " if h else "") + (f"{m} daq " if m else "") + (f"{x} s" if x or not (h or m) else "")
+    return t.strip() + (" oldinda" if sec > 0 else " orqada")
+
+
 def align(clips: list[Clip], zapis_path: Optional[Path] = None, progress: Callable[[str], None] = print,
-          min_zapis: float = ZAPIS_MIN_S) -> Optional[Zapis]:
+          min_zapis: float = ZAPIS_MIN_S, clock_mode: bool = False, offsets: Optional[dict] = None,
+          report: Optional[dict] = None) -> Optional[Zapis]:
     """Hamma kliplarni sinxronlaydi. Zapis berilsa - zapisga, aks holda asosiy kameraga.
-    Zapis qaytaradi (yoki None)."""
+    Zapis qaytaradi (yoki None).
+
+    clock_mode (Kuyov navkar): kameralar har xil joyda bo'lib ovozi mos kelmasa ham kliplar
+    kamera soati bo'yicha joylanadi. Kameralar soati orasidagi farq ovozdan topiladi; topilmasa
+    offsets {kamera: soniya} bilan beriladi (kamera soati shuncha oldinda; manfiy - orqada).
+    report ga har kamera uchun topilgan farq yoziladi: {"cameras": {k: {"offset", "how"}}}."""
+    offsets = {int(k): float(v) for k, v in (offsets or {}).items()}
     if not clips:
         return None
     for c in clips:
@@ -462,17 +480,32 @@ def align(clips: list[Clip], zapis_path: Optional[Path] = None, progress: Callab
 
     # zapissiz: asosiy kamera (soati bor, eng uzun) ma'lumotnoma bo'ladi
     timed_cams = [k for k in cams if sum(clock(c) is not None for c in by_cam[k]) >= max(1, len(by_cam[k]) // 2)]
-    if len(cams) < 2 or not timed_cams:
+    if (len(cams) < 2 and not clock_mode) or not timed_cams:
         synchronize(clips, progress)
         return None
     refcam = max(timed_cams, key=lambda k: sum(c.duration for c in by_cam[k] if len(c.loud)))
     ref = [c for c in by_cam[refcam] if clock(c) is not None]
     sh = _start_offsets(ref)
-    starts = {id(c): clock(c) + s for c, s in zip(ref, sh)}
+    starts = {id(c): clock(c) + s - offsets.get(refcam, 0.0) for c, s in zip(ref, sh)}
     rref, t0 = _assemble(ref, starts)
     placed = {id(c): Placed(starts[id(c)] - t0, SYNCED, 3.0, "kamera soati (asosiy)") for c in ref}
+    cam_info = {refcam: {"offset": offsets.get(refcam, 0.0), "how": "asosiy"}}
+    manual = set()
+
+    def by_clock(k: int, off: float) -> dict:
+        """Kamera kliplarining soat bo'yicha joyi (off - kamera soati shuncha oldinda)."""
+        shk = dict(zip((id(c) for c in by_cam[k]), _start_offsets(by_cam[k])))
+        return {id(c): clock(c) + shk[id(c)] - off - t0 for c in by_cam[k] if clock(c) is not None}
+
     for k in cams:
         if k == refcam:
+            continue
+        if clock_mode and k in offsets:
+            for cid, st in by_clock(k, offsets[k]).items():
+                placed[cid] = Placed(st, SYNCED, 2.5, "kamera soati (qo'lda)")
+            manual.add(k)
+            cam_info[k] = {"offset": offsets[k], "how": "qo'lda"}
+            progress(f"  {k}-kamera: soat farqi qo'lda berilgan - {fmt_offset(offsets[k])}")
             continue
         placed.update(place_camera(by_cam[k], rref, progress, f"{k}-kamera"))
     # asosiy kameraning soatsiz kliplari: boshqalarga nisbatan
@@ -488,9 +521,61 @@ def align(clips: list[Clip], zapis_path: Optional[Path] = None, progress: Callab
                     p.start += ot0
                     placed[id(c)] = p
     _mutual_refine(clips, placed)
+    if clock_mode:
+        for k in cams:
+            if k == refcam:
+                continue
+            clk = by_clock(k, 0.0)
+            sure = [clk[id(c)] - placed[id(c)].start for c in by_cam[k]
+                    if id(c) in placed and id(c) in clk and placed[id(c)].status == SYNCED]
+            if k in manual:
+                off = offsets[k] + (float(median(sure)) - offsets[k] if sure else 0.0)
+                cam_info[k] = {"offset": round(off, 2), "how": "qo'lda" + (" + ovoz" if sure else "")}
+            elif sure:
+                off = float(median(sure))
+                cam_info[k] = {"offset": round(off, 2), "how": "ovoz"}
+                progress(f"  {k}-kamera soati: {fmt_offset(off)} (ovoz bo'yicha topildi)")
+            else:
+                off = 0.0
+                cam_info[k] = {"offset": 0.0, "how": "soat"}
+                # kamera sanasi/soati butunlay boshqa (masalan sozlanmagan, boshqa kun): asosiy kamera
+                # yozgan vaqtdan 30 daqiqadan uzoq bo'lsa - boshlanishlari tenglashtiriladi
+                ref_st = [placed[id(c)].start for c in by_cam[refcam] if id(c) in placed]
+                if clk and ref_st:
+                    lo, hi = min(clk.values()), max(clk.values())
+                    if hi < min(ref_st) - 1800 or lo > max(ref_st) + 1800:
+                        off = lo - min(ref_st)
+                        cam_info[k] = {"offset": round(off, 2), "how": "soat"}
+                progress(f"  ! {k}-kamera ovozi boshqalarga mos kelmadi - soati bo'yicha joylandi "
+                         + (f"(soati juda farq qiladi: {fmt_offset(off)} - boshlanishi tenglashtirildi) " if off else "")
+                         + "(soatlar farqi bo'lsa panelda kiriting)")
+            # ovoz tasdiqlamagan va joyi topilmagan kliplar - kamera soati + topilgan farq bilan
+            for c in by_cam[k]:
+                if id(c) not in clk:
+                    continue
+                p = placed.get(id(c))
+                if p is not None and p.status == SYNCED:
+                    continue
+                note = ("Kamera soati bo'yicha (soat farqi ovozdan topilgan)" if cam_info[k]["how"] != "soat"
+                        else "Kamera soati bo'yicha - kameralar soati farqini tekshiring")
+                placed[id(c)] = Placed(clk[id(c)] - off, CHECK, 1.8, "kamera soati", note)
+    if clock_mode and placed:
+        # boshqa kuni/vaqtda yozilgan fayllar (asosiy to'dadan 3 soatdan uzoq) timeline'ni cho'zmasin - oxiriga
+        mid = float(median(p.start for p in placed.values()))
+        far = [cid for cid, p in placed.items() if abs(p.start - mid) > 3 * 3600]
+        for cid in far:
+            del placed[cid]
+        if far:
+            progress(f"  ! {len(far)} ta fayl boshqa vaqtda yozilgan (3 soatdan uzoq) - oxiriga qo'yildi")
+    if report is not None:
+        # foydalanuvchi uchun farqlar eng kichik raqamli kameraga nisbatan (1-kamera = 0)
+        base = cam_info.get(min(cams), {}).get("offset", 0.0)
+        report["cameras"] = {int(k): {**v, "offset": round(v["offset"] - base, 2)} for k, v in sorted(cam_info.items())}
+        report["refcam"] = int(refcam)
     _apply(clips, placed)
     _tail_unplaced(clips, placed)
     _normalize(clips, None)
     good = sum(1 for c in clips if c.status == SYNCED)
-    progress(f"  Sinxron: {good}/{len(clips)} klip aniq (asosiy: {refcam}-kamera)")
+    progress(f"  Sinxron: {good}/{len(clips)} klip aniq (asosiy: {refcam}-kamera)"
+             + (f", {sum(1 for c in clips if c.status == CHECK)} kamera soati bo'yicha" if clock_mode else ""))
     return None

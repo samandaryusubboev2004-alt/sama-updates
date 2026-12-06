@@ -1,14 +1,14 @@
 {
- "version": "0.5.5",
+ "version": "0.5.6",
  "min_base": "0.2.0",
- "notes": "Montaj tugaganda qancha vaqtda bitgani ko'rinadi va qo'ng'iroq chalinadi (o'chirmaguningizcha, asta balandlashadi). Sozlamalarda o'chirish/sinash mumkin.",
- "date": "2026-12-06T17:34:20Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.5.5/",
+ "notes": "Eski versiyada terilgan to'y belgilanadi va 'Hammasini qayta terish' tugmasi bilan yangidan teriladi (tanga qayta yechilmaydi).",
+ "date": "2026-12-06T18:46:36Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.5.6/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "0853c0a50c8e3c10292b619d76e4c6343fdbcb90bf906efc7ec7f752e9328733",
+   "sha256": "107a0859aa0883dcae5eb9354cde7862b2279ba2989a128fa92c10d5d4327397",
    "size": 1628
   },
   {
@@ -28,8 +28,8 @@
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "470af6ecceb1ae0cc5cd93dba6e98ae7cd3888ba9144170456ab13d92b848d9c",
-   "size": 98089
+   "sha256": "d035f75c3ad986669893f0e49382ea5c819d1ed2975a42a399c3bb02c89af72c",
+   "size": 99101
   },
   {
    "path": "panel/js/demo.js",
@@ -58,18 +58,18 @@
   },
   {
    "path": "panel/version.json",
-   "sha256": "e5d449fa85a333c47e5343634df09fb6da543cb7362f87b24340764ede80bc1a",
+   "sha256": "bf6a8e82c6d8bff635b4bacd032499dba64c863b3cbd2f07ae068eef33aca325",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "bd5953ccce0a209be1ee82acd61d0527d5eae8f5491faf13a5644a52ca718165",
+   "sha256": "e05ab4eed3d58f6917d230212ed9c7acad3c94475cebe80b99c8f97a2c05801a",
    "size": 156
   },
   {
    "path": "engine/sama_engine/__main__.py",
-   "sha256": "e7fc876a8f9516473a35694a279b8296b4778c83ed57796d8c8b6f3ab615a262",
-   "size": 17933
+   "sha256": "ec7ebfb835e426f872c6f14a4de01bde30d3e29c7ea651cace9d802a4625983c",
+   "size": 18091
   },
   {
    "path": "engine/sama_engine/align.py",

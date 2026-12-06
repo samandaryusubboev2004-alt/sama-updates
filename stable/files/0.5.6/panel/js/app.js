@@ -3,7 +3,7 @@
   "use strict";
   var E = window.SamaEngine;
   var U = window.SamaUpdate;
-  var VERSION = "0.5.1";
+  var VERSION = "0.5.6";
 
   // ================================================================== muhit
   var nodeRequire = window.cep_node ? window.cep_node.require : (typeof window.require === "function" ? window.require : null);
@@ -71,7 +71,7 @@
       if (!eng) { setTimeout(function () { h.onExit(-1, ["Dvigatel topilmadi — Sozlamalarni tekshiring"]); }); return { cancel: function () {} }; }
       return E.run(N.cp, eng, args, h, { env: N.proc.env, platform: N.proc.platform });
     },
-    partArgs: function (part, scan) { ensureDir(scan.outDir); return E.partArgs(part, scan.outDir, N.path, S.settings, S.zapis); },
+    partArgs: function (part, scan) { ensureDir(scan.outDir); return E.partArgs(part, scan.outDir, N.path, S.settings, S.zapis, getOffsets(part.name)); },
     trailerArgs: function (scan, music) { ensureDir(scan.outDir); return E.trailerArgs(scan, N.path, S.settings, music); },
     update: function () { return { fs: N.fs, path: N.path, crypto: N.crypto, https: N.https, env: N.proc.env, extDir: extDir() }; },
     importXml: function (xml, name) { return jsx("sama_import", xml, name); },
@@ -100,7 +100,8 @@
   function saveLS(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
 
   var DEFAULTS = { sens: 55, remove: false, "static": false, gpu: true, trailerLen: 60, autoImport: true,
-                   workers: 3, enginePath: "", python: "", montaj: true, trailerOn: true, trailerStyle: "klassik" };
+                   workers: 3, enginePath: "", python: "", montaj: true, trailerOn: true, trailerStyle: "klassik",
+                   soundOn: true, soundLoop: true };
   var S = {
     route: "home",
     settings: Object.assign({}, DEFAULTS, readLS("sama.settings", {})),
@@ -123,6 +124,47 @@
     overlay: null      // "menu" | {soon: kalit}
   };
   function saveSettings() { saveLS("sama.settings", S.settings); }
+
+  // ================================================================== tugaganda ovoz
+  // AudioContext "Boshlash" bosilganda ochiladi (brauzer ovozni faqat foydalanuvchi bosgandan keyin ruxsat beradi).
+  var alarm = {
+    ctx: null, timer: null, stopAt: 0, t0: 0,
+    unlock: function () {
+      try {
+        if (!alarm.ctx) alarm.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (alarm.ctx.state === "suspended") alarm.ctx.resume();
+      } catch (e) { alarm.ctx = null; }
+    },
+    chime: function (vol) {
+      var c = alarm.ctx;
+      if (!c) return;
+      [[880, 0], [1108.7, 0.18], [1318.5, 0.36], [1760, 0.54]].forEach(function (n) {
+        var o = c.createOscillator(), g = c.createGain(), t = c.currentTime + n[1];
+        o.type = "triangle"; o.frequency.value = n[0];
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.6);
+      });
+    },
+    play: function (loop) {
+      alarm.stop();
+      alarm.unlock();
+      if (!alarm.ctx) return;
+      alarm.t0 = Date.now();
+      alarm.stopAt = Date.now() + (loop ? 20 * 60 * 1000 : 0);
+      var tick = function () {
+        // uyg'otish uchun ovoz asta balandlashadi (1 daqiqada eng balandga)
+        var k = Math.min(1, (Date.now() - alarm.t0) / 60000);
+        alarm.chime(0.35 + 0.6 * k);
+        if (Date.now() < alarm.stopAt) alarm.timer = setTimeout(tick, 2500);
+        else { alarm.timer = null; if (S.overlay && S.overlay.done) renderSoon(); }
+      };
+      tick();
+    },
+    stop: function () { if (alarm.timer) clearTimeout(alarm.timer); alarm.timer = null; alarm.stopAt = 0; },
+    on: function () { return !!alarm.timer; }
+  };
 
   // ================================================================== akkaunt
   var A = !window.SamaAccount ? { on: false, loggedIn: function () { return true; }, isPaid: function () { return true; },
@@ -149,18 +191,19 @@
   // to'y uchun tanga: birinchi ish boshlanganda bir marta yechiladi, qayta terish va treyler bepul
   var gateWait = null;
   function gate(key) {
-    if (!S.scan || A.isPaid(S.scan.root)) return true;
+    if (!S.scan || A.isPaid(S.scan.root, S.scan.fingerprint)) return true;
     if (gateWait) { if (gateWait.keys.indexOf(key) < 0) gateWait.keys.push(key); return false; }
     var root = S.scan.root;
     gateWait = { keys: [key] };
     toast("Tanga tekshirilmoqda...");
-    A.spend(root).then(function (r) {
+    A.spend(root, S.scan.fingerprint).then(function (r) {
       var keys = gateWait.keys;
       gateWait = null;
       if (!S.scan || S.scan.root !== root) return;
       if (r.ok) {
         if (r.charged) toast("1 tanga yechildi — shu to'y uchun qayta terish va treyler bepul");
         else if (r.how === "sub") toast("Obuna — tanga yechilmadi");
+        else if (r.how === "vip") toast("VIP — tanga yechilmadi");
         keys.forEach(enqueue);
       } else if (r.need) { S.overlay = { need: true }; render(); }
       else if (r.login) { toast("Qaytadan kiring", true); render(); }
@@ -187,6 +230,12 @@
     sec = Math.round(sec || 0);
     var h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60);
     return h ? h + " soat " + pad(m) + " daq" : m + " daq";
+  }
+  /** Qancha vaqtda bitdi: "1 soat 05 daq", "23 daq 14 s", "48 s". */
+  function took(sec) {
+    sec = Math.round(sec || 0);
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
+    return h ? h + " soat " + pad(m) + " daq" : m ? m + " daq " + pad(x) + " s" : x + " s";
   }
   function gb(b) { return b >= 1e9 ? (b / 1e9).toFixed(b >= 1e11 ? 0 : 1) + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB"; }
   function base(p) { return String(p || "").split(/[\\/]/).pop(); }
@@ -235,7 +284,19 @@
 
   // ================================================================== ishlar (dvigatel)
   function partByName(name) { return S.scan && S.scan.parts.filter(function (p) { return p.name === name; })[0]; }
-  function isSoonPart(p) { return p.template === "navkar"; }     // Kuyov navkar - tez kunda
+  function isSoonPart(p) { return false; }
+  function isNavkar(p) { return !!p && p.template === "navkar"; }
+  // Kuyov navkar: kameralar soati farqi (qo'lda), to'y papkasi bo'yicha saqlanadi
+  function getOffsets(part) {
+    var all = readLS("sama.offsets", {}), r = S.scan ? all[S.scan.root] || {} : {};
+    return r[part] || {};
+  }
+  function setOffset(part, cam, v) {
+    if (!S.scan) return;
+    var all = readLS("sama.offsets", {}), r = all[S.scan.root] = all[S.scan.root] || {}, o = r[part] = r[part] || {};
+    if (v) o[cam] = v; else delete o[cam];
+    saveLS("sama.offsets", all);
+  }
 
   function getJob(key) {
     if (!S.jobs[key]) {
@@ -261,6 +322,7 @@
     S.scan = sc;
     localStorage.setItem("sama.root", root);
     S.jobs = {}; S.queue = []; S.off = {}; S.amEdit = false; S.sel = null; S.playhead = null;
+    S.lastRun = readLS("sama.lastRun", {})[root] || null;
     S.music = sc.music[0] || null;
     S.zapis = sc.zapis || null;
     sc.parts.concat([{ name: "Treyler", trailer: true }]).forEach(function (p) {
@@ -336,7 +398,7 @@
     S.amEdit = false;
     S.started = Date.now();
     // tayyor bo'lganlar qayta terilmaydi - faqat qolganlari
-    var todo = keys.filter(function (k) { return getJob(k).status !== "done"; });
+    var todo = keys.filter(function (k) { return getJob(k).status !== "done" || isStale(getJob(k)); });
     if (!todo.length) { toast("Hammasi tayyor. Qayta terish kerak bo'lsa — ishning yonidagi ↻ ni bosing"); render(); return; }
     todo.forEach(function (k) { var j = getJob(k); if (j.status !== "running") j.status = "idle"; enqueue(k); });
   }
@@ -381,12 +443,27 @@
           (tail || []).slice(-12).forEach(function (l) { j.log.push({ t: l, k: "e" }); });
           toast(j.name + ": " + j.error, true);
         }
-        if (!S.current && !S.queue.length) recordHistory();
+        if (!S.current && !S.queue.length) {
+          recordHistory();
+          if (S.started && code !== -2) finished();
+        }
         render();
         pump();
       }
     });
     S.current = { job: j, handle: handle };
+  }
+
+  /** Hamma ish tugadi: qancha vaqtda bitganini ko'rsatish va ovoz. */
+  function finished() {
+    var keys = selectedKeys(), errs = keys.filter(function (k) { return getJob(k).status === "error"; }).length;
+    S.lastRun = { sec: (Date.now() - S.started) / 1000, errs: errs, at: Date.now() };
+    var runs = readLS("sama.lastRun", {}); runs[S.scan.root] = S.lastRun; saveLS("sama.lastRun", runs);
+    S.started = null;
+    if (S.settings.soundOn) {
+      alarm.play(!!S.settings.soundLoop);
+      S.overlay = { done: true };
+    }
   }
 
   function cancelAll() {
@@ -532,6 +609,8 @@
     var m = A.summary();
     if (m.trial) return '<span class="pill gold" data-go="plan">' + ic("coin", 15) + "Sinov</span>" +
       '<span class="pill" data-go="plan">Bepul <small>· cheksiz</small></span>';
+    if (m.vip) return '<span class="pill gold" data-go="plan">' + ic("coin", 15) + "VIP</span>" +
+      '<span class="pill" data-go="plan">Cheksiz</span>';
     if (m.sub) return '<span class="pill gold" data-go="plan">' + ic("coin", 15) + "Obuna</span>" +
       '<span class="pill" data-go="plan">' + m.days + " kun <small>· cheksiz</small></span>";
     return '<span class="pill gold" data-go="plan">' + ic("coin", 15) + m.coins + " tanga</span>" +
@@ -633,7 +712,7 @@
         tile("chapters", "Bo'limlar", { go: "chapters", badge: ["beta", "Beta"] }) +
         tile("trailer", "Treyler", { go: "trailer" }) +
         tile("mic", "Zapis", { go: "am", badge: ["new", "Yangi"] }) +
-        tile("vertical", "Kuyov navkar", { soon: "navkar", badge: ["soon", "Tez kunda"] }) +
+        tile("vertical", "Kuyov navkar", { go: "am", badge: ["new", "Yangi"] }) +
         tile("color", "Rang moslash", { soon: "color", badge: ["soon", "Tez kunda"] }) +
         tile("audio", "Ovoz tozalash", { soon: "audio", badge: ["soon", "Tez kunda"] }) +
         tile("vertical", "9:16 Reels", { soon: "reels", badge: ["soon", "Tez kunda"] }) +
@@ -694,7 +773,7 @@
     if (st === 0) return sub("Avtomontaj", "home") + wrap(steps(1) + pickCard());
     if (st === 2) return sub(title, "home") + wrap(amProgress());
     if (st === 3) return sub(title, "home", '<span class="st ok">Tayyor</span>') + wrap(amDone());
-    return sub(title, "home", '<span class="pill gold">' + ic("coin", 14) + "Sinov</span>") + wrap(amSetup());
+    return sub(title, "home", '<span class="pill gold" data-go="plan">' + ic("coin", 14) + esc(A.summary().label) + "</span>") + wrap(amSetup());
   }
 
   function pickCard() {
@@ -725,7 +804,7 @@
     var partOpts = sc.parts.map(function (p) {
       var soon = isSoonPart(p), on = !soon && !S.off[p.name];
       return '<div class="opt"' + (soon ? ' style="opacity:.55"' : "") + '><div class="t"><b>' + esc(p.name) + (soon ? soonBadge() : "") + "</b><span>" +
-        (soon ? "Kuyov navkar montaji tez kunda — hozircha treylerda ishlatiladi" : "Sinxron + kamera tanlash + kesish + bo'limlar") +
+        (soon ? "" : isNavkar(p) ? "Kamera soati bo'yicha sinxron (kesishsiz) — kameralar ustma-ust" : "Sinxron + kamera tanlash + kesish + bo'limlar") +
         '</span></div><span class="sw' + (on ? " on" : "") + '"' + (soon ? "" : ' data-act="part-toggle" data-name="' + esc(p.name) + '"') + "></span></div>";
     }).join("");
     var zc = sc.zapisCandidates || [];
@@ -763,6 +842,9 @@
     return z ? z.bytes : 0;
   }
 
+  /** Natija eski versiyada qilingan (0.5.6 dan oldin hisobotda versiya yozilmagan). */
+  function isStale(j) { return !!(j && j.report && !j.report.engine_version); }
+
   function jobRow(k, i, done) {
     var j = getJob(k), cls = j.status === "done" ? "done" : j.status === "running" ? "run" : "";
     var num = k === "trailer" ? "T" : String(i + 1);
@@ -776,7 +858,7 @@
       s = '<span style="color:var(--red)">' + esc(j.error) + "</span>";
       right = '<button class="btn sm" data-act="run" data-key="' + k + '">Qayta</button>';
     } else if (j.status === "done") {
-      s = esc(reportLine(j));
+      s = esc(reportLine(j)) + (isStale(j) ? ' · <span style="color:var(--gold2)">eski versiyada qilingan</span>' : "");
       right = done ? '<span style="display:flex;gap:6px"><button class="btn sm ghost" data-act="redo" data-key="' + k + '" title="Qayta terish">↻</button>' +
         '<button class="btn sm' + (j.imported ? "" : " gold") + '" data-act="import" data-key="' + k + '">' + (j.imported ? "Yana ochish" : "Ochish") + "</button></span>"
         : '<span class="st ok">✓</span>';
@@ -832,8 +914,12 @@
         ? '<div style="font-size:26px">⚠️</div><b style="font-size:16px">' + errs + " ta ishda xato</b>" +
           '<div class="muted" style="margin-top:4px">Pastda sababi yozilgan. Tushunarsiz bo\'lsa — <a data-go="bug" style="text-decoration:underline">xato haqida xabar</a> yuboring.</div>'
         : '<div style="font-size:30px">🎉</div><b style="font-size:16px">Montaj tayyor</b>' +
+          (S.lastRun ? '<div style="margin-top:6px;font-size:13px">⏱ <b style="color:var(--gold2)">' + took(S.lastRun.sec) + "</b> da bitdi</div>" : "") +
           (saved ? '<div class="muted" style="margin-top:4px">Sizga taxminan <b style="color:var(--gold2)">' + dur(saved) + "</b> tejaldi</div>" : "")) + "</div>" +
       '<div class="card jobs" style="padding:4px 14px">' + keys.map(function (k, i) { return jobRow(k, i, true); }).join("") + "</div>" +
+      (keys.some(function (k) { return isStale(getJob(k)); })
+        ? '<div class="alert gold">' + ic("sync", 16) + "<div>Bu to'y dasturning <b>eski versiyasida</b> terilgan. Yangi imkoniyatlar bilan qayta terish uchun pastdagi tugmani bosing.</div></div>" : "") +
+      '<button class="btn wide" data-act="redo-all">↻ Hammasini qayta terish</button>' +
       (r ? '<div class="alert gold">' + ic("sync", 16) + "<div>Premiere'da har bir kamera o'z yo'lagida. Boshqa kameraga o'tish uchun bo'lakni tanlab <b>Shift+E</b> bosing (yoqish/o'chirish).</div></div>" : "") +
       '<div class="lbl2">Tekshirib chiqing</div>' +
       '<div class="tiles">' +
@@ -889,7 +975,7 @@
       var c = clips[S.sel];
       var al = c.status === "unsynced"
         ? '<div class="alert red">' + ic("sync", 16) + "<div><b>Sinxron yo'q.</b> " + esc(c.note || "Ovozi boshqalarga mos kelmadi") + ". Premiere'da <b>qizil</b> — qo'lda surib qo'ying.</div></div>"
-        : c.status === "check" ? '<div class="alert gold">' + ic("sync", 16) + "<div><b>Tekshiring (" + c.confidence + "%).</b> Ovoz shovqinli — sinxronni ko'z bilan tasdiqlang.</div></div>" : "";
+        : c.status === "check" ? '<div class="alert gold">' + ic("sync", 16) + "<div><b>Tekshiring (" + c.confidence + "%).</b> " + esc(c.note || "Ovoz shovqinli — sinxronni ko'z bilan tasdiqlang") + ".</div></div>" : "";
       detail = '<div class="card"><h3><span class="cc" style="background:' + camColor(c.camera) + '">' + c.camera + "-kamera</span> " + esc(base(c.file)) + "</h3>" + al +
         '<div class="rows" style="margin-top:6px"><div class="rw"><span class="dim">Joyi</span><span class="mono">' + tc(c.start, r.fps) + "</span><span></span></div>" +
         '<div class="rw"><span class="dim">Uzunligi</span><span>' + hms(c.duration) + "</span><span></span></div>" +
@@ -900,7 +986,22 @@
     var share = r.montaj_summary && r.montaj_summary.share ? '<div class="dim" style="font-size:12px;margin-top:8px">Ekranda: ' + Object.keys(r.montaj_summary.share).map(function (k) {
       return k + "-kamera " + r.montaj_summary.share[k] + "%";
     }).join(" · ") + "</div>" : "";
-    return sub("Sinxronlash", "am", partSeg()) + wrap(
+    var clockCard = "";
+    if (r.clock_mode && r.cameras) {
+      var offs = getOffsets(S.part);
+      clockCard = '<div class="card"><h3>Kameralar soati<span class="r dim" style="font-size:11px">1-kameraga nisbatan</span></h3>' +
+        '<div class="rows">' + Object.keys(r.cameras).sort(function (a, b) { return a - b; }).map(function (cam) {
+          var ci = r.cameras[cam], how = { asosiy: "asos", ovoz: "ovozdan topildi", soat: "topilmadi — tekshiring", "qo'lda": "qo'lda", "qo'lda + ovoz": "qo'lda + ovoz" }[ci.how] || ci.how;
+          var first = cam === Object.keys(r.cameras).sort(function (a, b) { return a - b; })[0];
+          return '<div class="rw"><span><span class="cc" style="background:' + camColor(+cam) + '">' + cam + "</span></span><span>" +
+            (first ? "asos" : esc(E.fmtOffset(ci.offset)) + ' <span class="dim">· ' + esc(how) + "</span>") + "</span>" +
+            (first ? "<span></span>" : '<input type="text" class="offin" data-act="offs" data-cam="' + cam + '" placeholder="+1:23" value="' + esc(offs[cam] || "") + '" style="width:76px">') + "</div>";
+        }).join("") + "</div>" +
+        '<div class="hint" style="margin-top:6px">Kamera soati 1-kameradan qancha <b>oldinda</b> (+) yoki <b>orqada</b> (−): masalan <b>+1:23</b> yoki <b>-40</b>. ' +
+          "Bo'sh qoldirsangiz — ovozdan o'zi topadi.</div>" +
+        '<button class="btn sm gold" style="margin-top:8px" data-act="redo" data-key="p:' + esc(S.part) + '">↻ Qayta sinxronlash</button></div>';
+    }
+    return sub("Sinxronlash", "am", partSeg()) + wrap(clockCard +
       '<div class="stats4"><div class="st4 g"><b>' + (cnt.synced || 0) + '</b><span>Aniq</span></div><div class="st4 a"><b>' + (cnt.check || 0) + "</b><span>Tekshiring</span></div>" +
       '<div class="st4 r"><b>' + (cnt.unsynced || 0) + '</b><span>Sinxron yo\'q</span></div><div class="st4"><b>' + Math.round(cutSec / 60) + "</b><span>daq kesildi</span></div></div>" +
       '<div class="card"><h3>Timeline<span class="r">' + hms(L) + ' <button class="btn sm ghost" data-act="zoom" data-z="-1">−</button><button class="btn sm ghost" data-act="zoom" data-z="1">+</button></span></h3>' +
@@ -1038,7 +1139,11 @@
   function screenPlan() {
     if (!A.on) return screenPlanTrial();
     var m = A.summary(), u = A.user || {};
-    var head = m.sub
+    var head = m.vip
+      ? '<div class="row"><div><div class="lbl">Joriy tarif</div><div class="big">👑 VIP</div></div>' +
+          '<div style="text-align:right"><div class="lbl">Cheklov</div><div class="big" style="color:var(--gold2)">yo\'q</div></div></div>' +
+          '<div class="lbl">VIP — hamma to\'ylar bepul, tanga yechilmaydi.</div>'
+      : m.sub
       ? '<div class="row"><div><div class="lbl">Joriy tarif</div><div class="big">Obuna</div></div>' +
           '<div style="text-align:right"><div class="lbl">Tugaydi</div><div class="big" style="color:var(--gold2)">' + m.days + " kun</div></div></div>" +
           '<div class="meter"><i style="width:' + Math.min(100, Math.round(m.days / 30 * 100)) + '%"></i></div>' +
@@ -1087,6 +1192,9 @@
       '<div class="card" style="padding:4px 14px">' +
         sw("gpu", "Videokarta bilan tezlashtirish", "Tahlil 2–3 barobar tezroq") +
         sw("autoImport", "Tayyor bo'lgach Premiere'ga yuklash") +
+        sw("soundOn", "Tugaganda ovoz chiqarish", "Hamma ish bitganda qo'ng'iroq chalinadi") +
+        sw("soundLoop", "Uyg'otguncha chalinsin", "O'chirmaguningizcha (20 daqiqagacha) takrorlanadi, asta balandlashadi", !S.settings.soundOn) +
+        '<div class="opt"><div class="t"><b>Ovozni sinash</b></div><button class="btn sm" data-act="sound-test">▶ Eshitish</button></div>' +
         sw("remove", "Yomon joylarni butunlay olib tashlash", "O'chiq bo'lsa — o'chiq (disabled) holda turadi, qaytarish oson") +
         sw("static", "Uzoq harakatsiz joylarni ham kesish") +
         '<div class="opt"><div class="t"><b>Telegram\'ga xabar' + soonBadge() + "</b><span>Montaj tugaganda</span></div><span class=\"sw\"></span></div>" +
@@ -1144,7 +1252,6 @@
 
   // ================================================================== qo'shimcha oynalar
   var SOON = {
-    navkar: ["Kuyov navkar", "Kuyov navkar boshqacha montaj qilinadi: mashinalar, ko'cha, harakat. Alohida qoidalar bilan tez orada qo'shiladi. Hozircha navkar kadrlari treylerda ishlatiladi."],
     color: ["Rang moslash", "3 ta kamera rangini bir xil qiladi: biri sarg'ish, biri ko'kish bo'lsa ham — hammasi bir xil ko'rinadi."],
     audio: ["Ovoz tozalash", "Shovqin, shamol va g'uvillashni avtomatik kamaytiradi."],
     reels: ["9:16 Reels", "To'ydan Instagram va TikTok uchun vertikal qisqa klip."],
@@ -1162,7 +1269,7 @@
     if (!o) return "";
     if (o === "menu") {
       var name = S.profile ? S.profile.name : "", ms = A.summary();
-      var line = ms.trial ? "Sinov davri · cheksiz" : ms.sub ? "Obuna · " + ms.days + " kun" : ms.coins + " tanga" +
+      var line = ms.trial ? "Sinov davri · cheksiz" : ms.vip ? "VIP · cheksiz" : ms.sub ? "Obuna · " + ms.days + " kun" : ms.coins + " tanga" +
         (A.user && A.user.phone ? " · " + esc(A.user.phone) : "");
       return '<div class="menu-bg" data-act="close"></div><div class="menu"><div class="mh"><b>' + esc(name) + "</b><span>" + line + "</span></div>" +
         '<a data-go="plan">' + ic("coin", 16) + " Tarif va tangalar</a>" +
@@ -1170,6 +1277,12 @@
         '<a data-go="settings">' + ic("gear", 16) + " Sozlamalar</a>" +
         '<a data-go="bug">' + ic("bug", 16) + " Xato haqida xabar</a>" +
         '<a class="red" data-act="logout">' + ic("out", 16) + " Chiqish</a></div>";
+    }
+    if (o.done) {
+      var lr = S.lastRun || { sec: 0, errs: 0 };
+      return sheet('<span style="font-size:24px">' + (lr.errs ? "⚠️" : "🎉") + "</span>", lr.errs ? "Tugadi — " + lr.errs + " ta ishda xato" : "Montaj tayyor!",
+        "⏱ <b>" + took(lr.sec) + "</b> da bitdi",
+        (alarm.on() ? '<button class="btn gold wide" data-act="alarm-off">🔕 Ovozni o\'chirish</button>' : '<button class="btn gold wide" data-act="alarm-off">Ko\'rish</button>'));
     }
     if (o.need) return sheet(ic("coin", 24), "Tanga yetmaydi",
       "Yangi to'y uchun 1 tanga kerak. Balans: " + A.summary().coins + " tanga. Paketni tanlang:",
@@ -1245,6 +1358,7 @@
     if (g && (!t || t.contains(g))) { go(g.getAttribute("data-go")); return; }
     if (!t) return;
     var a = t.getAttribute("data-act"), key = t.getAttribute("data-key");
+    if (alarm.on() && a !== "sound-test") { alarm.stop(); renderSoon(); }      // har qanday bosish ovozni o'chiradi
     if (a === "login") {
       var nm = ($("#lname").value || "").trim();
       if (!nm) { toast("Ismingizni yozing", true); return; }
@@ -1288,14 +1402,22 @@
     else if (a === "tstyle") { S.settings.trailerStyle = t.getAttribute("data-v"); saveSettings(); render(); }
     else if (a === "redo") {
       var jj = getJob(key);
-      if (confirm(jj.name + " qayta terilsinmi? Avvalgi natija yangisiga almashtiriladi.")) { S.started = Date.now(); enqueue(key); }
+      if (confirm(jj.name + " qayta terilsinmi? Avvalgi natija yangisiga almashtiriladi.")) { alarm.unlock(); S.started = Date.now(); enqueue(key); }
+    }
+    else if (a === "redo-all") {
+      if (confirm("Hamma bo'limlar va treyler qayta terilsinmi? Avvalgi natijalar yangisiga almashtiriladi. Tanga qayta yechilmaydi.")) {
+        alarm.unlock(); S.started = Date.now();
+        selectedKeys().forEach(function (k2) { var j2 = getJob(k2); if (j2.status !== "running") { j2.status = "idle"; enqueue(k2); } });
+      }
     }
     else if (a === "open-am") go("am");
     else if (a === "open-hist") {
       var root = t.getAttribute("data-root");
       if (S.scan && S.scan.root === root) go("am"); else if (openFolder(root, true)) window.scrollTo(0, 0);
-    } else if (a === "start") startAll();
-    else if (a === "run") enqueue(key);
+    } else if (a === "start") { alarm.unlock(); startAll(); }
+    else if (a === "run") { alarm.unlock(); enqueue(key); }
+    else if (a === "alarm-off") { alarm.stop(); S.overlay = null; render(); }
+    else if (a === "sound-test") { alarm.unlock(); alarm.play(false); }
     else if (a === "cancel") cancelAll();
     else if (a === "import") sendToPremiere(key);
     else if (a === "am-edit") { S.amEdit = true; render(); }
@@ -1352,10 +1474,17 @@
     if (t.getAttribute("data-text")) { S.settings[t.getAttribute("data-text")] = t.value.trim(); saveSettings(); render(); }
     else if (a === "music") { S.music = t.value; render(); }
     else if (a === "zapis") { S.zapis = t.value || null; render(); }
+    else if (a === "offs") {
+      var v = t.value.trim();
+      if (v && !E.OFFSET_RE.test(v)) { toast("Masalan: +1:23 yoki -40", true); return; }
+      setOffset(S.part, t.getAttribute("data-cam"), v);
+      toast(v ? "Saqlandi — ↻ Qayta sinxronlash ni bosing" : "Olib tashlandi — ovozdan o'zi topadi");
+    }
   });
 
   document.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && e.target.id === "lname") { $('[data-act="login"]').click(); return; }
+    if (alarm.on()) { alarm.stop(); renderSoon(); }
     if (e.key === "Escape" && S.overlay) { S.overlay = null; render(); }
   });
 
