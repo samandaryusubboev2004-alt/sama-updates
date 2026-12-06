@@ -1,14 +1,14 @@
 {
- "version": "0.3.2",
+ "version": "0.3.3",
  "min_base": "0.2.0",
- "notes": "Tayyor montaj qayta terilmaydi; papkaga tashlangan musiqa o'zi topiladi",
- "date": "2026-12-06T09:41:28Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.3.2/",
+ "notes": "Treyler boshqa qo'shiqqa to'g'ri almashadi",
+ "date": "2026-12-06T09:49:43Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.3.3/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "40c8f905d87d1b1f7fd32393cabfd736d4ef3ea786fcd24945b0ef6d9dcb1a01",
+   "sha256": "456ede2c741c74b7fb3f25643ab0b67d9a59ae320190920f4bea3b80f5807f4c",
    "size": 1628
   },
   {
@@ -23,8 +23,8 @@
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "2f720a713ce9630eca29560767616af92c490843fc66d4ed429ca08fea7fc9b9",
-   "size": 74380
+   "sha256": "e40927bcaaa2df644781fda4a40960a7e5cc896c4eea7e8284402191191c0d66",
+   "size": 74916
   },
   {
    "path": "panel/js/demo.js",
@@ -33,8 +33,8 @@
   },
   {
    "path": "panel/js/engine.js",
-   "sha256": "d103957b89515035ab12785bd53fc1ce12aca22333d23f9ba57f1a284d24a17e",
-   "size": 12508
+   "sha256": "2b26d3502b4fa8df7b710664656b8155c055205595bf7789da973bfe9a1f8623",
+   "size": 13056
   },
   {
    "path": "panel/js/update.js",
@@ -48,12 +48,12 @@
   },
   {
    "path": "panel/version.json",
-   "sha256": "63d59bd82b5a2ccf326cfe41b85eff8096efc5ae918aa99ffac9a93936ac2402",
+   "sha256": "0ee9a4154ee1c61a05a8777b15971da40a1c7831e80c7ec4ee8bdac64fbefe50",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "dffd6f74ac1aa7e09a2bf3f9d34e99140bf6dfe81f2bd47691dec37bfce85eca",
+   "sha256": "90490a5a4550c4eb985c7e3e932cb258d9c0e02a85f4d13284beaf94e155c3b5",
    "size": 156
   },
   {
