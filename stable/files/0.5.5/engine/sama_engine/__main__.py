@@ -32,6 +32,23 @@ def _tc(sec: float, fps: float) -> str:
     return f"{fr // (3600 * f):02d}:{fr // (60 * f) % 60:02d}:{fr // f % 60:02d}:{fr % f:02d}"
 
 
+def _parse_offsets(items: list[str]) -> dict[int, float]:
+    """"2=+83", "3=-1:20", "2=+1:02:05" -> {2: 83.0, 3: -80.0, ...} (kamera soati shuncha oldinda)."""
+    out = {}
+    for it in items:
+        try:
+            k, v = it.split("=", 1)
+            v = v.strip().replace(",", ".")
+            sign = -1.0 if v.startswith("-") else 1.0
+            sec = 0.0
+            for part in v.lstrip("+-").split(":"):
+                sec = sec * 60 + float(part or 0)
+            out[int(k)] = sign * sec
+        except ValueError:
+            print(f"  ! Soat farqi tushunarsiz: {it}")
+    return out
+
+
 def cmd_sync(args: argparse.Namespace) -> int:
     folder = Path(args.folder)
     if not folder.is_dir():
@@ -60,7 +77,11 @@ def cmd_sync(args: argparse.Namespace) -> int:
     if zapis_path and not zapis_path.is_file():
         print(f"  ! Zapis topilmadi: {zapis_path}")
         zapis_path = None
-    zapis = align(clips, zapis_path, min_zapis=getattr(args, "zapis_min", None) or ZAPIS_MIN_S)
+    clock_mode = bool(getattr(args, "clock", False))
+    offsets = _parse_offsets(getattr(args, "offset", None) or [])
+    ainfo: dict = {}
+    zapis = align(clips, None if clock_mode else zapis_path, min_zapis=getattr(args, "zapis_min", None) or ZAPIS_MIN_S,
+                  clock_mode=clock_mode, offsets=offsets, report=ainfo)
     if cut:
         step(f"Aqlli kesish (sezgirlik {args.sensitivity}){' + GPU' if args.gpu else ''}")
         cfg = CutSettings(sensitivity=args.sensitivity, remove_static=args.static)
@@ -118,6 +139,9 @@ def cmd_sync(args: argparse.Namespace) -> int:
         rep = {"name": name, "xml": str(out), "fps": fps, "length": length,
                "clips": rep, "chapters": [{"start": ch.start, "end": ch.end, "name": ch.name, "kind": ch.kind}
                                           for ch in chapters]}
+        if ainfo.get("cameras"):
+            rep["cameras"] = {str(k): v for k, v in ainfo["cameras"].items()}
+            rep["clock_mode"] = clock_mode
         if zapis:
             rep["zapis"] = {"file": str(zapis.path), "start": round(zapis.start, 3),
                             "duration": zapis.info.duration, "matched": zapis.matched, "total": zapis.total}
@@ -265,6 +289,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--out", help="XML fayl yo'li")
     s.add_argument("--report", help="JSON hisobot yo'li")
     s.add_argument("--workers", type=int, default=4)
+    s.add_argument("--soat", dest="clock", action="store_true",
+                   help="Kamera soati bo'yicha (Kuyov navkar): ovoz mos kelmasa ham soat bo'yicha joylanadi")
+    s.add_argument("--soat-farq", dest="offset", action="append",
+                   help="Kamera soati farqi: 2=+83 (2-kamera 83 s oldinda), 3=-1:20 (1 daq 20 s orqada)")
     t = sub.add_parser("ter", help="Sinxronlash + aqlli kesish + Premiere XML")
     t.add_argument("folder", help="To'y bo'limi papkasi (ichida 1-kamera, 2-kamera, 3-kamera)")
     t.add_argument("--name", help="Sequence nomi (masalan: Nikoh)")

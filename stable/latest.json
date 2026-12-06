@@ -1,20 +1,20 @@
 {
- "version": "0.5.4",
+ "version": "0.5.5",
  "min_base": "0.2.0",
- "notes": "Kuyov navkar: kamera sanasi/soati butunlay boshqa bo'lsa yoki boshqa kuni yozilgan fayl bo'lsa, timeline soatlab cho'zilib ketmaydi.",
- "date": "2026-12-06T17:27:00Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.5.4/",
+ "notes": "Montaj tugaganda qancha vaqtda bitgani ko'rinadi va qo'ng'iroq chalinadi (o'chirmaguningizcha, asta balandlashadi). Sozlamalarda o'chirish/sinash mumkin.",
+ "date": "2026-12-06T17:34:20Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.5.5/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "3725fb5b33bd91bb156e37d6fe1e445818f7bc3da98a8f4da2495c31ba2f4bcf",
+   "sha256": "0853c0a50c8e3c10292b619d76e4c6343fdbcb90bf906efc7ec7f752e9328733",
    "size": 1628
   },
   {
    "path": "panel/css/style.css",
-   "sha256": "2467c9eeddd631dae897bb1edf0bf66580841daf75e540ddaf505535edd9f34b",
-   "size": 20362
+   "sha256": "8bf9a25bcbc5c717664f9dc4f2aeeba87106429f850e3ae583787b47219dd902",
+   "size": 20359
   },
   {
    "path": "panel/index.html",
@@ -28,8 +28,8 @@
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "1a3a84914d475eacb083a29c36f0a0d3f2da3c769d2af3b56055f256c7f439d8",
-   "size": 93852
+   "sha256": "470af6ecceb1ae0cc5cd93dba6e98ae7cd3888ba9144170456ab13d92b848d9c",
+   "size": 98089
   },
   {
    "path": "panel/js/demo.js",
@@ -58,12 +58,12 @@
   },
   {
    "path": "panel/version.json",
-   "sha256": "bbe743258b17b08b05979b76467567872bb255c062e8dcf042ca99cba062ff55",
+   "sha256": "e5d449fa85a333c47e5343634df09fb6da543cb7362f87b24340764ede80bc1a",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "915adbc7ad8e1678d198cf11dc4551ca784415b9d86da779f1681217573db08e",
+   "sha256": "bd5953ccce0a209be1ee82acd61d0527d5eae8f5491faf13a5644a52ca718165",
    "size": 156
   },
   {

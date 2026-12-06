@@ -14,6 +14,12 @@
   function weddingKey(dir) {
     return String(dir || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
   }
+  /** Mahalliy kesh kaliti: papka + videolar izi (videolar almashsa - server qayta so'raladi). */
+  function cacheKey(dir, files) {
+    var h = 0x811c9dc5, str = (files || []).join(",");
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return weddingKey(dir) + "#" + (files && files.length ? files.length + "-" + h.toString(16) : "");
+  }
   function weddingName(dir) {
     var p = String(dir || "").replace(/\\/g, "/").replace(/\/+$/, "").split("/");
     return p[p.length - 1] || "";
@@ -159,6 +165,7 @@
   Account.prototype.summary = function () {
     if (!this.on) return { trial: true, label: "Sinov", sub: "Bepul · cheksiz" };
     var u = this.user || {};
+    if (u.vip) return { vip: true, label: "VIP", coins: u.coins || 0 };
     if (u.sub_active) {
       var d = new Date(u.sub_until), left = Math.max(0, Math.ceil((u.sub_until - this.now()) / 86400000));
       return { sub: true, label: "Obuna", until: d, days: left, coins: u.coins || 0 };
@@ -166,7 +173,9 @@
     return { coins: u.coins || 0, label: (u.coins || 0) + " tanga" };
   };
 
-  Account.prototype.isPaid = function (dir) { return !this.on || !!this.paid[weddingKey(dir)]; };
+  Account.prototype.isPaid = function (dir, files) {
+    return !this.on || !!(this.user && this.user.vip) || !!this.paid[cacheKey(dir, files)];
+  };
 
   /**
    * To'y uchun ruxsat: 1 tanga yechiladi (bir marta). Natija:
@@ -175,11 +184,11 @@
    *   { ok: false, login: true }       - qayta kirish kerak
    * Server bilan aloqa bo'lmasa ishga ruxsat beriladi, yechish keyin yuboriladi.
    */
-  Account.prototype.spend = function (dir) {
-    var self = this, key = weddingKey(dir);
+  Account.prototype.spend = function (dir, files) {
+    var self = this, key = cacheKey(dir, files), body = { wedding: weddingKey(dir), name: weddingName(dir), files: files || [] };
     if (!this.on || this.paid[key]) return Promise.resolve({ ok: true });
     if (!this.token) return Promise.resolve({ ok: false, login: true });
-    return this.call("POST", "/api/spend", { wedding: key, name: weddingName(dir) }).then(function (r) {
+    return this.call("POST", "/api/spend", body).then(function (r) {
       var d = r.data || {};
       if (r.status === 401) { self._lost(); return { ok: false, login: true }; }
       if (d.user) self._setUser(d.user);
@@ -189,7 +198,7 @@
       return { ok: true, charged: !!d.charged, how: d.how };
     }, function () {
       // oflayn: ishni to'xtatmaymiz, internet kelganda yechiladi
-      if (!self.pending.some(function (p) { return p.wedding === key; })) self.pending.push({ wedding: key, name: weddingName(dir) });
+      if (!self.pending.some(function (p) { return p.key === key; })) self.pending.push({ key: key, wedding: body.wedding, name: body.name, files: body.files });
       self.paid[key] = 1; self._save();
       return { ok: true, offline: true };
     });
@@ -202,11 +211,11 @@
     var items = this.pending.slice();
     return items.reduce(function (pr, it) {
       return pr.then(function () {
-        return self.call("POST", "/api/spend", it).then(function (r) {
+        return self.call("POST", "/api/spend", { wedding: it.wedding, name: it.name, files: it.files || [] }).then(function (r) {
           if (r.status === 401) return;
           if (r.data && r.data.user) self._setUser(r.data.user);
-          self.pending = self.pending.filter(function (p) { return p.wedding !== it.wedding; });
-          if (r.status === 402) delete self.paid[it.wedding];       // to'lanmagan - keyingi safar so'raladi
+          self.pending = self.pending.filter(function (p) { return p !== it && p.key !== it.key; });
+          if (r.status === 402) delete self.paid[it.key || it.wedding];       // to'lanmagan - keyingi safar so'raladi
           self._save();
         });
       });
@@ -232,8 +241,9 @@
     });
   }
 
-  var api = { create: create, Account: Account, weddingKey: weddingKey, weddingName: weddingName, nodeRequest: nodeRequest,
+  var api = { create: create, Account: Account, weddingKey: weddingKey, cacheKey: cacheKey, weddingName: weddingName, nodeRequest: nodeRequest,
               API_URL: API_URL };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else root.SamaAccount = api;
+  // Premiere'da (CEP + Node) "module" ham, "window" ham bor: ikkalasiga beramiz
+  if (typeof module === "object" && module && module.exports) module.exports = api;
+  if (root) root.SamaAccount = api;
 })(typeof window !== "undefined" ? window : this);
