@@ -1,14 +1,14 @@
 {
- "version": "0.4.4",
+ "version": "0.4.5",
  "min_base": "0.2.0",
- "notes": "Treyler: qo'shiqning eng zo'r joyini o'zi topadi; zoom ikki yo'l bilan qo'yiladi va tekshiriladi; Effects panelidan qo'shimcha effektlar (light leak, shake, glow, grain, glitch); qaysi effekt qo'yilgani panelda ko'rinadi.",
- "date": "2026-12-06T10:37:41Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.4/",
+ "notes": "Yangi treyler stili 'Klip (namunadek)': har bitda kesish, qora fonda chiziqli kirish, oq-qora yorqin qism, chaqnash bilan rangliga o'tish, doimiy zoom.",
+ "date": "2026-12-06T10:46:21Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.5/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "8b832064daa70c984c614d045f12e651e4899a59f244590a63c0605b517bcf28",
+   "sha256": "17598ddc41b9e9253bc1730651a22ce857ea8b906917e4927f4c3c2cececf651",
    "size": 1628
   },
   {
@@ -23,7 +23,7 @@
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "da93be3ec89409fb26511b74645196e508c8f4d5f50de23b8069298a9ef3555a",
+   "sha256": "c53352b5bd20e223c06a07e6c0b41110d283f0826ba155aceec404f0c06aa20b",
    "size": 78744
   },
   {
@@ -33,8 +33,8 @@
   },
   {
    "path": "panel/js/engine.js",
-   "sha256": "64f9afe19b22d56ca99134162f56c5ede7e5c6eee37211d9896df290510c5b72",
-   "size": 15267
+   "sha256": "357aa4d8f0d9671eeb8b6d8cc28ba24b79768f0e2099099fc0616b2b063c00c5",
+   "size": 15533
   },
   {
    "path": "panel/js/update.js",
@@ -43,17 +43,17 @@
   },
   {
    "path": "panel/jsx/host.jsx",
-   "sha256": "262887c3c53ec8aedb3eae97e0a87f1b32e4eed490237b3ece8b72f25b460d33",
-   "size": 20578
+   "sha256": "e65140bb80fe1fced02ed6a61e57944f2c39c0ec6578aa0badba896c20c1e427",
+   "size": 21042
   },
   {
    "path": "panel/version.json",
-   "sha256": "5d2fcf8a4f98710d9400611c6afb80ee56b2777d0d92ef40c3ed6e7bbf96b161",
+   "sha256": "3325d67ad066a96f816515d0f619a30f6f966b051eeb4f7ddc0ce884e96b3f55",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "4ec3f70ebbf1362bd8bcb302af5973e6915c1199f4ca7b48013f7ca99c6edcc0",
+   "sha256": "001e7568950f83977d96a0e8cb6e8be002bc8ecd70164964aea205ca2b4d8955",
    "size": 156
   },
   {
@@ -118,13 +118,13 @@
   },
   {
    "path": "engine/sama_engine/trailer.py",
-   "sha256": "397b2932b01f3645abafa89e19d455fee810395d02afc555934c67eb5acd866f",
-   "size": 15240
+   "sha256": "953e2faeec9aa2a7e704e9b4878b315b42660943a02b18f63aeaf15b33d451a8",
+   "size": 17832
   },
   {
    "path": "engine/sama_engine/trailer_styles.py",
-   "sha256": "b8fd89ccdb2dce518015de100b2e5721011569e4e5e2c2cee378881f4b88abd2",
-   "size": 7686
+   "sha256": "fb2ef9fe8a7395dfb62644de730c750697081c13e9f68d324fcedc27cd6db46d",
+   "size": 8265
   },
   {
    "path": "engine/sama_engine/video_analysis.py",
@@ -133,8 +133,8 @@
   },
   {
    "path": "engine/sama_engine/xml_export.py",
-   "sha256": "ecb3dcaebfe279b724aabc0aab50abf6136b27cd24828197d6e7e9dfe6628755",
-   "size": 21277
+   "sha256": "c29763e34970d75d3e8567c57352be005edd30f01cbe3b424679fd3a904a96ef",
+   "size": 21359
   }
  ]
 }

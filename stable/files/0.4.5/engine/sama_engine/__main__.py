@@ -200,10 +200,12 @@ def cmd_trailer(args: argparse.Namespace) -> int:
     style = trailer_styles.get(args.style)
     print(f"  Stil: {style.name}")
     moff, song_len = 0.0, m.duration
-    if style.length:                               # qisqa treyler - qo'shiqning avj joyidan
-        m, moff = music_window(m_full, style.length)
+    target = style.length or args.length
+    if not args.from_start:                        # qo'shiqning eng yaxshi joyidan
+        m, moff = music_window(m, target, style.music)
         if moff:
-            print(f"  Qo'shiqning {moff:.0f}-soniyasidan (eng avj joyi)")
+            print(f"  Qo'shiqning {int(moff // 60)}:{int(moff % 60):02d} joyidan "
+                  f"({'avj' if style.music == 'peak' else 'avjga ko`tariluvchi'} bo'lak)")
     cuts, end = plan(m, cands, target=args.length, style=style, fps=float(seq_fps))
     ref = max(all_clips, key=lambda c: c.info.width * c.info.height).info
     name = args.name or "Treyler"
@@ -275,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--uzunlik", "--length", dest="length", type=float, default=60.0, help="soniya (standart 60)")
     r.add_argument("--stil", "--style", dest="style", default=trailer_styles.DEFAULT,
                    choices=[s.key for s in trailer_styles.STYLES], help="treyler stili")
+    r.add_argument("--boshidan", dest="from_start", action="store_true",
+                   help="qo'shiqni boshidan olish (standart: eng yaxshi joyi avtomatik)")
     r.add_argument("--name", help="Sequence nomi (standart: Treyler)")
     r.add_argument("--out", help="XML fayl yo'li")
     r.add_argument("--report", help="JSON hisobot yo'li")

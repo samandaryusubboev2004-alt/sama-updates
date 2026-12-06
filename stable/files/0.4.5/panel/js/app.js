@@ -3,7 +3,7 @@
   "use strict";
   var E = window.SamaEngine;
   var U = window.SamaUpdate;
-  var VERSION = "0.4.0";
+  var VERSION = "0.4.5";
 
   // ================================================================== muhit
   var nodeRequire = window.cep_node ? window.cep_node.require : (typeof window.require === "function" ? window.require : null);
@@ -75,7 +75,7 @@
     trailerArgs: function (scan, music) { ensureDir(scan.outDir); return E.trailerArgs(scan, N.path, S.settings, music); },
     update: function () { return { fs: N.fs, path: N.path, crypto: N.crypto, https: N.https, env: N.proc.env, extDir: extDir() }; },
     importXml: function (xml, name) { return jsx("sama_import", xml, name); },
-    trailerFx: function (fx, name) { return jsx("sama_trailerFx", fx, name); },
+    trailerFx: function (fx, name, id) { return jsx("sama_trailerFx", fx, name, id || ""); },
     seek: function (name, sec) { return jsx("sama_seek", name, sec); },
     host: function () { return jsx("sama_info"); },
     cacheDir: function () {
@@ -356,11 +356,12 @@
       j.imported = true;
       if (key !== "trailer" || !j.report.fx || !B.trailerFx) { toast("Premiere'da ochildi: " + (r.sequence || j.name)); render(); return; }
       toast("Premiere'da ochildi — effektlar qo'yilmoqda (tezlik, zoom, rang, o'tishlar)...");
-      B.trailerFx(j.report.fx, r.sequence || j.report.name).then(function (f) {
+      B.trailerFx(j.report.fx, r.sequence || j.report.name, r.id).then(function (f) {
         j.fxResult = f;
         if (f.ok) toast("Treyler tayyor: zoom " + f.zoom + ", slow-mo " + f.speed + ", o'tish " + f.trans + ", rang " + f.look +
                         (f.failed ? " · " + f.failed + " ta bajarilmadi (hisobot: _Sama papkasida)" : ""), !!f.failed && !f.zoom && !f.trans);
         else toast(f.error || "Effektlar qo'yilmadi", true);
+        go("trailer");
         render();
       });
     });
@@ -901,12 +902,17 @@
     } else if (r) {
       var cuts = r.cuts || [];
       result = '<div class="card"><h3>Natija<span class="r">' + hms(r.length) + " · " + cuts.length + ' kadr</span></h3>' +
-        '<div class="dim" style="font-size:12px;margin-bottom:8px">Qo\'shiq: <b>' + esc(base(r.music || "")) + "</b>" + (r.tempo ? " · " + Math.round(r.tempo) + " BPM" : "") + "</div>" +
+        '<div class="dim" style="font-size:12px;margin-bottom:8px">Qo\'shiq: <b>' + esc(base(r.music || "")) + "</b>" + (r.tempo ? " · " + Math.round(r.tempo) + " BPM" : "") +
+          (r.music_offset ? " · " + hms(r.music_offset) + " joyidan" : r.music_offset === 0 ? " · boshidan" : "") + "</div>" +
         (r.styleName ? '<div class="dim" style="font-size:12px;margin-bottom:8px">Stil: <b>' + esc(r.styleName) + "</b>" +
           (j.fxResult && j.fxResult.ok ? " · Premiere'da: zoom " + j.fxResult.zoom + ", slow-mo " + j.fxResult.speed + ", o'tish " + j.fxResult.trans : "") + "</div>" : "") +
         (stale || staleStyle ? '<div class="alert gold" style="margin-bottom:8px">' + ic("music", 16) + "<div>Boshqa " + (stale ? "qo'shiq" : "stil") + " tanlandi — yangi treyler uchun <b>Yig'ish</b> ni bosing.</div></div>" : "") + '<div class="beats">' + cuts.map(function (c) {
         return '<i style="flex:' + Math.max(0.2, (c.rec_out - c.rec_in) || (c.end - c.start) || 1).toFixed(2) + ";background:" + camColor(c.camera || 1) + '"></i>';
-      }).join("") + '</div><div class="dim" style="font-size:12px;margin-top:6px">Har bir rang — kamera. Musiqa tezlashganda kadrlar qisqaradi.</div></div>';
+      }).join("") + '</div><div class="dim" style="font-size:12px;margin-top:6px">Har bir rang — kamera. Musiqa tezlashganda kadrlar qisqaradi.</div>' +
+        (j.fxResult ? '<div style="margin-top:10px;font-size:12px;line-height:1.5"><b>Premiere\'da qo\'yilgan effektlar:</b>' +
+          String(j.fxResult.ok ? j.fxResult.log || "" : j.fxResult.error || "").split(" | ").map(function (l) {
+            return '<div style="color:' + (/^\s*!|XATO/.test(l) ? "var(--red, #e66)" : "var(--dim)") + '">' + esc(l) + "</div>";
+          }).join("") + "</div>" : "") + "</div>";
     } else if (j.status === "error") {
       result = '<div class="alert red">' + ic("trailer", 16) + "<div><b>Xato:</b> " + esc(j.error) + "</div></div>";
     }
@@ -915,6 +921,8 @@
       '<div class="card"><h3>Qo\'shiq</h3>' + music + "</div>" +
       '<div class="card"><h3>Stil<span class="r">' + E.TRAILER_STYLES.length + " xil</span></h3>" + styles + "</div>" +
       '<div class="card" style="padding:4px 14px"><div class="opt"><div class="t"><b>Uzunligi</b>' + (curSt.key === "reels" ? "<span>Reels doim 30 s</span>" : "") + "</div>" + seg("tlen", [30, 60, 90], s.trailerLen, function (v) { return v + " s"; }) + "</div>" +
+        '<div class="opt"><div class="t"><b>Qo\'shiqning qaysi joyi</b><span>' + (s.trailerFromStart ? "boshidan" : "eng zo'r joyini o'zi topadi") + "</span></div>" +
+          seg("tfrom", [0, 1], s.trailerFromStart ? 1 : 0, function (v) { return v ? "Boshidan" : "Avto"; }) + "</div>" +
         '<div class="opt"><div class="t"><b>Qaysi bo\'limlardan</b><span>' + esc(S.scan.parts.map(function (p) { return p.name; }).join(", ")) + "</span></div></div></div>" +
       result +
       '<div style="display:flex;gap:10px"><button class="btn wide" style="flex:1" data-act="run" data-key="trailer"' + (S.music && !busy ? "" : " disabled") + ">" +
@@ -1101,6 +1109,7 @@
     else if (a === "pick") B.pickFolder(S.scan && S.scan.root).then(function (p) { if (p) openFolder(p, true); });
     else if (a === "rescan") refreshFolder(false);
     else if (a === "pick-music") { S.music = t.getAttribute("data-v"); render(); }
+    else if (a === "tfrom") { S.settings.trailerFromStart = +t.getAttribute("data-v") === 1; saveSettings(); render(); }
     else if (a === "tstyle") { S.settings.trailerStyle = t.getAttribute("data-v"); saveSettings(); render(); }
     else if (a === "redo") {
       var jj = getJob(key);
@@ -1190,7 +1199,20 @@
   render();
   var just = localStorage.getItem("sama.justUpdated");
   if (just) { localStorage.removeItem("sama.justUpdated"); setTimeout(function () { toast(/^qaytarildi/.test(just) ? "Oldingi versiyaga qaytarildi" : "Yangilandi: " + just); }, 300); }
-  if (!B.demo) setTimeout(function () { checkUpdate(false); }, 2500);
+  if (!B.demo) {
+    setTimeout(function () { checkUpdate(false); }, 2500);
+    // panel yopilmasa ham yangilanish ko'rinsin: har 15 daqiqada va panelga qaytilganda (5 daqiqadan keyin)
+    var lastUpd = Date.now();
+    var updTick = function (force) {
+      var st = S.upd && S.upd.state;
+      if (st === "available" || st === "installing" || st === "checking" || st === "installer") return;
+      if (!force && Date.now() - lastUpd < 5 * 60 * 1000) return;
+      lastUpd = Date.now();
+      checkUpdate(false);
+    };
+    setInterval(function () { updTick(true); }, 15 * 60 * 1000);
+    window.addEventListener("focus", function () { updTick(false); });
+  }
   setInterval(watchFolder, 5000);
   window.addEventListener("focus", watchFolder);
   if (B.demo && B.onBoot) B.onBoot({ enqueue: enqueue, go: go, S: S, render: render });

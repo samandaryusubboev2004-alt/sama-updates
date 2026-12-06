@@ -30,7 +30,7 @@ TRANSITION_GROUPS = {
               "fallback": "Dip to White"},
     "film":  {"keys": ["film burn", "burn", "film", "Film Dissolve"], "fallback": "Film Dissolve"},
     "spin":  {"keys": ["spin", "whip", "swipe", "rotat", "roll", "push"], "fallback": "Cross Zoom"},
-    "blur":  {"keys": ["blur", "VR Spherical Blur"], "fallback": "Cross Dissolve"},
+    "blur":  {"keys": ["zoom blur", "motion blur", "blur", "VR Spherical Blur"], "fallback": "Cross Zoom"},
 }
 
 
@@ -55,6 +55,9 @@ class Style:
     grain: float = 0.0                # plyonka shovqini (Noise, %)
     glitch_fx: bool = False           # avjdagi qisqa kadrlarga glitch effekti
     look: dict = field(default_factory=dict)   # Lumetri Color: xususiyat nomi -> qiymat
+    effects: tuple = ()              # (kalit so'zlar, qayerga) - Effects panelidan qo'shimcha effektlar
+    special: str = ""                 # maxsus tuzilma: "klip" - namuna videodagi kabi 3 qism
+    music: str = "rise"               # qo'shiqdan qaysi joy: rise (avjga ko'tariluvchi) | peak (avjning o'zi)
 
 
 STYLES: list[Style] = [
@@ -65,7 +68,7 @@ STYLES: list[Style] = [
     Style("energiya", "Energiya",
           "Har bitda kesish, zarbada oq chaqnash va keskin zoom. Raqs va karnay-surnay uchun.",
           beats=(4, 2, 1, 1), min_shot=0.4, zoom="punch", punch_amt=16, trans=(CUT, CUT, CUT), hit=WHITE,
-          look={"Contrast": 15, "Saturation": 118}),
+          music="peak", look={"Contrast": 15, "Saturation": 118}),
     Style("hissiy", "Hissiy (nikoh)",
           "Uzun kadrlar, sekinlashtirilgan, dissolve va asta yaqinlashish. Nikoh, ota-ona duosi.",
           beats=(8, 8, 4, 2), min_shot=1.2, slow=0.5, slow_mid=0.7, zoom="push", zoom_amt=10,
@@ -77,7 +80,7 @@ STYLES: list[Style] = [
     Style("aejuice", "AEJuice dinamik",
           "O'rnatilgan AEJuice o'tishlari (zoom, spin) takt boshlarida, orasida keskin zoom.",
           beats=(4, 4, 2, 1), zoom="punch", trans=(FX + "zoom", CUT, CUT), hit=FX + "spin", hit_every=1,
-          look={"Contrast": 12, "Saturation": 112}),
+          music="peak", look={"Contrast": 12, "Saturation": 112}),
     Style("kino", "Kinematografik",
           "Kino formati (qora chiziqlar), sekin harakat, sovuq-iliq rang, uzun dissolve.",
           beats=(8, 4, 4, 2), min_shot=0.9, slow=0.7, slow_mid=0.8, zoom="none", letterbox=True,
@@ -90,16 +93,39 @@ STYLES: list[Style] = [
     Style("glitch", "Glitch zamonaviy",
           "Glitch o'tishlar va effektlar, keskin zoom, sovuq kontrast. Yoshlar uchun.",
           beats=(4, 2, 1, 1), min_shot=0.4, zoom="punch", punch_amt=18, trans=(CUT, CUT, CUT), hit=FX + "glitch",
-          hit_every=1, glitch_fx=True, look={"Temperature": -8, "Contrast": 22, "Saturation": 112}),
+          hit_every=1, glitch_fx=True, music="peak", look={"Temperature": -8, "Contrast": 22, "Saturation": 112}),
     Style("reels", "Reels 30 s",
           "30 soniya, qo'shiqning eng avj joyidan - tez va yorqin. Instagram/Telegram uchun.",
           beats=(4, 4, 2, 2), min_shot=0.5, length=30.0, zoom="mix", zoom_amt=6, trans=(XD, CUT, CUT), hit=WHITE,
-          look={"Contrast": 15, "Saturation": 120}),
+          music="peak", look={"Contrast": 15, "Saturation": 120}),
+    Style("klip", "Klip (namunadek)",
+          "Har bitda kesish. Boshida qora fonda tor chiziqli kadrlar, keyin oq-qora yorqin qism, "
+          "chaqnash bilan rangliga o'tadi; doimiy yaqinlashish va blur o'tishlar.",
+          beats=(1, 1, 1, 1), min_shot=0.6, special="klip", zoom="push", zoom_amt=10, punch_amt=14,
+          trans=(CUT, CUT, CUT), hit=WHITE, hit_every=4, look={"Contrast": 20, "Saturation": 105, "Temperature": 6}),
     Style("yoruglik", "Yorug'lik",
           "Light leak va chaqnash o'tishlari, yorqin iliq rang, yumshoq yaqinlashish.",
           beats=(8, 4, 2, 2), slow=0.75, zoom="push", trans=(FX + "light", XD, CUT), hit=FX + "light", hit_every=2,
           look={"Exposure": 0.25, "Temperature": 12, "Saturation": 110, "Faded Film": 10}),
 ]
+
+# Effects panelidagi qo'shimcha effektlar (o'rnatilgan plaginlar nomidan kalit so'z bilan topiladi).
+# qayerga: intro (birinchi kadr), hit (kuchli zarbdagi kadr), low (sokin), high (avj), all.
+SHAKE = (("camera shake", "shake", "wiggle"), "hit")
+_EXTRA = {
+    "energiya": (SHAKE,),
+    "hissiy": ((("soft glow", "glow", "bloom"), "low"),),
+    "kotariluvchi": (SHAKE,),
+    "aejuice": ((("aejuice shake", "shake", "zoom blur", "rgb split"), "hit"),),
+    "kino": ((("anamorphic", "lens flare", "flare"), "intro"),),
+    "retro": ((("film grain", "old film", "film damage", "vhs", "grain"), "all"),),
+    "glitch": ((("glitch", "rgb split", "chromatic", "digital damage"), "hit"),),
+    "reels": (SHAKE,),
+    "klip": (SHAKE,),
+    "yoruglik": ((("light leak", "light rays", "lens flare", "flare"), "intro"),
+                 (("light leak", "lens flare", "flare", "glow"), "hit")),
+}
+STYLES = [Style(**{**s.__dict__, "effects": _EXTRA.get(s.key, ())}) for s in STYLES]
 
 BY_KEY = {s.key: s for s in STYLES}
 DEFAULT = "klassik"

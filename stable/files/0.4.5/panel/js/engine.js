@@ -185,6 +185,7 @@
     { key: "retro", name: "Retro / plyonka", tag: "don · so'nik rang · film burn", desc: "Plyonka donadorligi, so'nik rang, film burn o'tishlari. Nostalgik kayfiyat." },
     { key: "glitch", name: "Glitch zamonaviy", tag: "glitch · punch zoom · kontrast", desc: "Glitch o'tishlar va effektlar, keskin zoom, sovuq kontrast. Yoshlar uchun." },
     { key: "reels", name: "Reels 30 s", tag: "30 s · qo'shiq avjidan", desc: "30 soniya, qo'shiqning eng avj joyidan - tez va yorqin. Instagram/Telegram uchun." },
+    { key: "klip", name: "Klip (namunadek)", tag: "har bitda · chiziqlar · oq-qora → rangli", desc: "Har bitda kesish. Boshida qora fonda tor chiziqli kadrlar, keyin oq-qora yorqin qism, chaqnash bilan rangliga o'tadi; doimiy yaqinlashish va blur o'tishlar." },
     { key: "yoruglik", name: "Yorug'lik", tag: "light leak · yorqin · iliq", desc: "Light leak va chaqnash o'tishlari, yorqin iliq rang, yumshoq yaqinlashish." }
   ];
 
@@ -205,6 +206,7 @@
       "--uzunlik", String(s.trailerLen || 60), "--stil", st.key, "--sezgirlik", String(s.sens), "--workers", String(s.workers || 3)];
     scan.parts.forEach(function (p) { a.push("--qism", p.path); });
     if (music) a.push("--musiqa", music);
+    if (s.trailerFromStart) a.push("--boshidan");
     if (s.gpu) a.push("--gpu");
     return a;
   }

@@ -61,6 +61,9 @@ class Cut:
     zoom: list = field(default_factory=list)      # [(soniya kadr boshidan, masshtab %)]
     trans_in: Optional[tuple] = None   # (tur, soniya) - shu kadr boshidagi o'tish
     glitch: bool = False
+    hit: bool = False                  # kuchli zarbdagi kadr (avj, takt boshi)
+    look: Optional[dict] = None        # shu kadr uchun alohida rang (stil rangining o'rniga)
+    strip: Optional[float] = None      # qora fonda tor vertikal chiziq: markazi (0..1)
     head: float = 0.0                  # src_in oldidagi yaroqli zaxira (s)
     tail: float = 0.0                  # src_out keyingi yaroqli zaxira (s)
 
@@ -127,22 +130,37 @@ def candidates(parts: list[Part]) -> list[Candidate]:
     return out
 
 
-def music_window(m: MusicInfo, length: float) -> tuple[MusicInfo, float]:
-    """Qisqa treyler (Reels) uchun qo'shiqning eng baland (avj) joyini tanlash.
-    Takt boshidan boshlanadi; qaytaradi: shu joydan boshlangan MusicInfo va siljish (s)."""
+def music_window(m: MusicInfo, length: float, mode: str = "peak") -> tuple[MusicInfo, float]:
+    """Treyler uchun qo'shiqning eng yaxshi joyini tanlash (takt boshidan).
+
+    peak - eng baland, kuchli joy (naqarot/avj), avj boshlanishidan ("drop") kiriladi;
+    rise - sokinroq joydan boshlanib avjga ko'tariladigan bo'lak (hikoya kabi).
+    Qo'shiq treylerdan unchalik uzun bo'lmasa - boshidan olinadi.
+    Qaytaradi: shu joydan boshlangan MusicInfo va siljish (s)."""
     if m.duration < length + 5 or len(m.downbeats) < 2:
         return m, 0.0
-    best, best_s = 0.0, -1.0
+    e = m.beat_energy
+    best, best_s = 0.0, -1e9
     for d in m.downbeats:
         if d + length > m.duration - 0.5:
             break
-        sel = (m.beats >= d) & (m.beats < d + length)
-        if sel.sum() < 8:
+        sel = np.flatnonzero((m.beats >= d - 1e-6) & (m.beats < d + length))
+        if len(sel) < 8:
             continue
-        sc = float(np.mean(m.beat_energy[sel]))
+        w = e[sel]
+        half = len(w) // 2
+        if mode == "rise":
+            sc = float(np.mean(w)) + 0.5 * float(np.mean(w[half:]) - np.mean(w[:half]))
+            sc += 0.3 * float(np.mean(w[-max(4, len(w) // 5):]))        # kuchli tugasin
+        else:
+            i0 = int(sel[0])
+            before = e[max(0, i0 - 8):i0]
+            jump = float(np.mean(w[:4]) - np.mean(before)) if len(before) else 0.0
+            sc = float(np.mean(w)) + 0.25 * max(0.0, jump)
+        sc -= 0.02 * d / max(m.duration, 1.0)                           # teng bo'lsa - oldinrog'i
         if sc > best_s + 1e-6:
             best, best_s = float(d), sc
-    if best <= 0:
+    if best <= 0.5:
         return m, 0.0
     keep = m.beats >= best - 1e-6
     return MusicInfo(m.path, m.duration - best, m.tempo, m.beats[keep] - best,
@@ -206,7 +224,11 @@ def plan(m: MusicInfo, cands: list[Candidate], target: float = 60.0, style: Opti
     used: dict[int, list[tuple[float, float]]] = {}
     cuts: list[Cut] = []
     prev: Optional[Candidate] = None
-    for k, (a, b, e) in enumerate(grid):
+    grid = list(grid)
+    k = -1
+    while k + 1 < len(grid):
+        k += 1
+        a, b, e = grid[k]
         dur = b - a
         pos = (a + dur / 2) / end                  # treylerdagi o'rni 0..1
         center = int(pos * (n - 1))
@@ -234,8 +256,18 @@ def plan(m: MusicInfo, cands: list[Candidate], target: float = 60.0, style: Opti
                 if cand.length >= dur and not any(cand.src < u1 and cand.src + dur > u0 for u0, u1 in busy):
                     best = cand
                     break
-        if best is None:
-            raise ValueError("Treyler uchun kadrlar yetmadi")
+        if best is None:      # shuncha uzun yaroqli kadr yo'q: joyni bit bo'yicha ikkiga bo'lamiz
+            inner = m.beats[(m.beats > a + 0.4) & (m.beats < b - 0.4)]
+            if len(inner):
+                mid = float(inner[np.argmin(np.abs(inner - (a + b) / 2))])
+                grid[k:k + 1] = [(a, mid, e), (mid, b, e)]
+                k -= 1
+                continue
+            # bitta bitdan ham qisqa bo'lmaydi: oxirgi chora - ishlatilgan kadrni qayta olish
+            free = [c for c in cands if c.length >= dur and (prev is None or c.clip is not prev.clip)]
+            if not free:
+                raise ValueError("Treyler uchun kadrlar yetmadi")
+            best = max(free, key=lambda c: c.base)
         used.setdefault(id(best.clip), []).append((best.src, best.src + dur))
         cut = Cut(best.clip, best.src, best.src + dur, a, b, level=_level(e, k == 0))
         cut.head = max(0.0, best.src - best.lo)
@@ -243,6 +275,8 @@ def plan(m: MusicInfo, cands: list[Candidate], target: float = 60.0, style: Opti
         cuts.append(cut)
         prev = best
     decorate(cuts, m, st, fps)
+    if st.special == "klip":
+        decorate_klip(cuts, m, st, fps)
     return cuts, end
 
 
@@ -267,10 +301,12 @@ def decorate(cuts: list[Cut], m: MusicInfo, st: Style, fps: float = 25.0) -> Non
             c.speed = round(max(sp, _speed_floor(c.clip, fps)), 2)
         # zoom
         mode = st.zoom if st.zoom != "mix" else ("punch" if lvl == "high" else "push")
-        if mode == "push" and dur >= 1.2:
+        if mode == "push" and dur >= 0.8:
             a, b = (100.0, 100.0 + st.zoom_amt) if not flip else (100.0 + st.zoom_amt, 100.0)
             c.zoom = [(0.0, a), (dur, b)]
             flip = not flip
+        elif mode == "push":                                     # qisqa kadr: yengil zarb-zoom
+            c.zoom = [(0.0, 100.0 + st.zoom_amt), (min(0.3, dur * 0.6), 100.0)]
         elif mode == "punch" and lvl in ("mid", "high"):
             if lvl == "high" or flip:
                 c.zoom = [(0.0, 100.0 + st.punch_amt), (min(0.3, dur * 0.5), 100.0)]
@@ -283,6 +319,8 @@ def decorate(cuts: list[Cut], m: MusicInfo, st: Style, fps: float = 25.0) -> Non
         # o'tish (shu kadr boshida)
         kind = st.trans[{"intro": 0, "low": 0, "mid": 1, "high": 2}[lvl]]
         on_down = len(downs) and float(np.min(np.abs(downs - c.rec_in))) < 0.05
+        if on_down and lvl == "high":
+            c.hit = True
         if on_down and lvl == "high" and st.hit != TS.CUT:
             hits += 1
             if (hits - 1) % max(1, st.hit_every) == 0:
@@ -302,3 +340,52 @@ def decorate(cuts: list[Cut], m: MusicInfo, st: Style, fps: float = 25.0) -> Non
         if sec * fps < 2:
             continue                                        # zaxira yo'q - oddiy kesish
         c.trans_in = (kind, round(sec, 3))
+
+
+HIGH_KEY = {"Exposure": 1.2, "Contrast": 45, "Whites": 40, "Blacks": -45, "Saturation": 0}
+STRIP_POS = (0.5, 0.3, 0.7, 0.42, 0.6)
+
+
+def decorate_klip(cuts: list[Cut], m: MusicInfo, st: Style, fps: float = 25.0) -> None:
+    """Namuna videodagi tuzilma:
+    1) kirish (~4 bit): qora fonda tor vertikal chiziqli kadrlar, chiziq joyi har bitda boshqa;
+    2) o'rta (~40%): oq-qora yorqin (high-key) qism, oq chaqnash bilan boshlanadi, blur o'tishlar;
+    3) oxiri: rangli qism qora chaqnash bilan boshlanadi, zarbda oq chaqnash, punch zoom, silkinish.
+    Hamma kadrda asta yaqinlashish (zoom)."""
+    n = len(cuts)
+    if n < 6:
+        return
+    n_strip = min(4, max(2, n // 8))
+    b_end = n_strip + max(3, int(0.4 * n))
+    beat_len = 60.0 / m.tempo
+    for k, c in enumerate(cuts):
+        dur = c.rec_out - c.rec_in
+        c.speed = 1.0
+        c.trans_in = None
+        if k < n_strip:                                   # 1) chiziqlar
+            c.strip = STRIP_POS[k % len(STRIP_POS)]
+            c.look = dict(HIGH_KEY, Saturation=60, Exposure=0.3)
+            c.zoom = [(0.0, 100.0), (dur, 100.0 + st.zoom_amt * 0.6)]
+            c.hit = False
+            continue
+        c.zoom = [(0.0, 100.0), (dur, 100.0 + st.zoom_amt)] if k % 2 == 0 else \
+                 [(0.0, 100.0 + st.zoom_amt), (dur, 100.0)]
+        if k < b_end:                                     # 2) oq-qora yorqin qism
+            c.look = dict(HIGH_KEY)
+            c.hit = False
+            if k == n_strip:
+                c.trans_in = (TS.WHITE, round(6 / fps, 3))
+            elif k % 2 == 0 and min(cuts[k - 1].tail, c.head) > 0.2:
+                c.trans_in = (TS.FX + "blur", round(min(0.4, beat_len * 0.5), 3))
+            continue
+        if k == b_end:                                    # 3) rangli qism - qora chaqnash bilan
+            c.trans_in = (TS.BLACK, round(4 / fps, 3))
+            c.hit = True
+        elif c.hit and (k - b_end) % 4 == 0:
+            c.trans_in = (TS.WHITE, round(4 / fps, 3))
+        if c.hit:
+            c.zoom = [(0.0, 100.0 + st.punch_amt), (min(0.3, dur * 0.5), 100.0)]
+    for k in range(1, n):                                 # o'tish uchun zaxira yetmasa - oddiy kesish
+        c, prev = cuts[k], cuts[k - 1]
+        if c.trans_in and min(prev.tail, c.head) < c.trans_in[1] / 2:
+            c.trans_in = None
