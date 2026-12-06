@@ -1,14 +1,14 @@
 {
- "version": "0.3.1",
+ "version": "0.3.2",
  "min_base": "0.2.0",
- "notes": "Sinxron qayta yozildi: kamera soati bilan zapisga moslash, 29.97 kadr xatosi tuzatildi",
- "date": "2026-12-06T08:19:38Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.3.1/",
+ "notes": "Tayyor montaj qayta terilmaydi; papkaga tashlangan musiqa o'zi topiladi",
+ "date": "2026-12-06T09:41:28Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.3.2/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "92af695db6299f57d83b5d19a93e21e92fa51cf25a7016865bb63a76b198fde4",
+   "sha256": "40c8f905d87d1b1f7fd32393cabfd736d4ef3ea786fcd24945b0ef6d9dcb1a01",
    "size": 1628
   },
   {
@@ -23,8 +23,8 @@
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "02478b4efebfc1926d884921b7d35fb0c79f0304a1a9c9746696df2730873984",
-   "size": 71650
+   "sha256": "2f720a713ce9630eca29560767616af92c490843fc66d4ed429ca08fea7fc9b9",
+   "size": 74380
   },
   {
    "path": "panel/js/demo.js",
@@ -48,12 +48,12 @@
   },
   {
    "path": "panel/version.json",
-   "sha256": "72f8f425b1dca23cf89e2402b4508b571e672507d977183333e43327e5af0123",
+   "sha256": "63d59bd82b5a2ccf326cfe41b85eff8096efc5ae918aa99ffac9a93936ac2402",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "0b8ff68ff09c2f6f677cc6528344483cbdbb2df2346f519e6fa1f5efaad40e9a",
+   "sha256": "dffd6f74ac1aa7e09a2bf3f9d34e99140bf6dfe81f2bd47691dec37bfce85eca",
    "size": 156
   },
   {
