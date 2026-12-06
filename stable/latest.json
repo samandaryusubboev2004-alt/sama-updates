@@ -1,14 +1,14 @@
 {
- "version": "0.4.3",
+ "version": "0.4.4",
  "min_base": "0.2.0",
- "notes": "Treyler: 'kadrlari soni mos emas' xatosi tuzatildi - effektlar endi aynan yangi treyler sequence'iga qo'yiladi.",
- "date": "2026-12-06T10:26:06Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.3/",
+ "notes": "Treyler: qo'shiqning eng zo'r joyini o'zi topadi; zoom ikki yo'l bilan qo'yiladi va tekshiriladi; Effects panelidan qo'shimcha effektlar (light leak, shake, glow, grain, glitch); qaysi effekt qo'yilgani panelda ko'rinadi.",
+ "date": "2026-12-06T10:37:41Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.4/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "4956166516fc110c28e2c612bd2f217110829543e43fb75344df387e5ef784c4",
+   "sha256": "8b832064daa70c984c614d045f12e651e4899a59f244590a63c0605b517bcf28",
    "size": 1628
   },
   {
@@ -23,8 +23,8 @@
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "af354d66117bf6a5144f86da3f46d9222e344d6424e02609b9a1d13a1a5c9472",
-   "size": 77778
+   "sha256": "da93be3ec89409fb26511b74645196e508c8f4d5f50de23b8069298a9ef3555a",
+   "size": 78744
   },
   {
    "path": "panel/js/demo.js",
@@ -33,8 +33,8 @@
   },
   {
    "path": "panel/js/engine.js",
-   "sha256": "c5248cd39fb0ac191499b10934aea136bb8531daba6a7a8d735f52fa9b813f07",
-   "size": 15217
+   "sha256": "64f9afe19b22d56ca99134162f56c5ede7e5c6eee37211d9896df290510c5b72",
+   "size": 15267
   },
   {
    "path": "panel/js/update.js",
@@ -43,23 +43,23 @@
   },
   {
    "path": "panel/jsx/host.jsx",
-   "sha256": "123c2e48af56a3ec3e96fb5ed07336968713117a88a300fa6f72c91559c4bb7e",
-   "size": 16133
+   "sha256": "262887c3c53ec8aedb3eae97e0a87f1b32e4eed490237b3ece8b72f25b460d33",
+   "size": 20578
   },
   {
    "path": "panel/version.json",
-   "sha256": "c68dba0d69a6930bbaa54d18abe82c68b40febd65502e4812ff6cb0503f8fff1",
+   "sha256": "5d2fcf8a4f98710d9400611c6afb80ee56b2777d0d92ef40c3ed6e7bbf96b161",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "906f864ca07b7187b385f01852d79ceb9bc724c75e7208bfaf18b9e774d78350",
+   "sha256": "4ec3f70ebbf1362bd8bcb302af5973e6915c1199f4ca7b48013f7ca99c6edcc0",
    "size": 156
   },
   {
    "path": "engine/sama_engine/__main__.py",
-   "sha256": "241342479a92580a6b354d70755e35b757898f0e35232614c86fbc4bb464507c",
-   "size": 15179
+   "sha256": "afd219fdc7ea96642c5ca19acb185e1a35324fc8d2d6e39a023c6acb98a5224c",
+   "size": 15476
   },
   {
    "path": "engine/sama_engine/align.py",
@@ -118,13 +118,13 @@
   },
   {
    "path": "engine/sama_engine/trailer.py",
-   "sha256": "044dee5c7cbbd9d3b8c4cb3da3e818c64d2e0afd352021970ad2bd1103741ed5",
-   "size": 14123
+   "sha256": "397b2932b01f3645abafa89e19d455fee810395d02afc555934c67eb5acd866f",
+   "size": 15240
   },
   {
    "path": "engine/sama_engine/trailer_styles.py",
-   "sha256": "82fd38fb81d728520c61739c775f75d988f20dd6ee0af9eedeb120b78ac59fb8",
-   "size": 6465
+   "sha256": "b8fd89ccdb2dce518015de100b2e5721011569e4e5e2c2cee378881f4b88abd2",
+   "size": 7686
   },
   {
    "path": "engine/sama_engine/video_analysis.py",
@@ -133,8 +133,8 @@
   },
   {
    "path": "engine/sama_engine/xml_export.py",
-   "sha256": "ad018321524858ea29f28adb1abdcd07623ac53552106723370913c79e29b1b6",
-   "size": 20379
+   "sha256": "ecb3dcaebfe279b724aabc0aab50abf6136b27cd24828197d6e7e9dfe6628755",
+   "size": 21277
   }
  ]
 }

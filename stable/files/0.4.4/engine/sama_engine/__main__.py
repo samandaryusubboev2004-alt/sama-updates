@@ -19,7 +19,8 @@ from .cleanup import apply_cleanup
 from .smart_cut import CutSettings
 from .probe import probe_audio
 from .sync import _CAM_RE, CHECK, SYNCED, UNSYNCED, ZAPIS_MIN_S, load_clips, sync_to_zapis, synchronize
-from .xml_export import sequence_fps, write_trailer_xml, write_xml
+from . import trailer_styles
+from .xml_export import sequence_fps, trailer_fx, write_trailer_xml, write_xml
 
 AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}
 
@@ -157,7 +158,7 @@ def _find_music(root: Path, given: str | None) -> Path | None:
 
 def cmd_trailer(args: argparse.Namespace) -> int:
     from .music import analyze_music
-    from .trailer import Part, candidates, plan
+    from .trailer import Part, candidates, music_window, plan
 
     root = Path(args.folder)
     parts_dirs = [Path(p) for p in args.part] if args.part else _part_folders(root)
@@ -194,14 +195,26 @@ def cmd_trailer(args: argparse.Namespace) -> int:
         return 1
     print(f"[{N - 1}/{N}] Eng yaxshi lahzalar tanlanmoqda va musiqaga terilmoqda")
     cands = candidates(parts)
-    cuts, end = plan(m, cands, target=args.length)
     all_clips = [c for p in parts for c in p.clips]
+    seq_fps = sequence_fps(all_clips)
+    style = trailer_styles.get(args.style)
+    print(f"  Stil: {style.name}")
+    moff, song_len = 0.0, m.duration
+    target = style.length or args.length
+    if not args.from_start:                        # qo'shiqning eng yaxshi joyidan
+        m, moff = music_window(m, target, style.music)
+        if moff:
+            print(f"  Qo'shiqning {int(moff // 60)}:{int(moff % 60):02d} joyidan "
+                  f"({'avj' if style.music == 'peak' else 'avjga ko`tariluvchi'} bo'lak)")
+    cuts, end = plan(m, cands, target=args.length, style=style, fps=float(seq_fps))
     ref = max(all_clips, key=lambda c: c.info.width * c.info.height).info
     name = args.name or "Treyler"
     out = Path(args.out) if args.out else root / f"{name}_sama.xml"
     print(f"[{N}/{N}] Premiere XML yozilmoqda: {out}")
-    write_trailer_xml(out, cuts=cuts, music_path=music_path, music_duration=m.duration, end=end,
-                      name=name, fps=sequence_fps(all_clips), width=ref.width, height=ref.height)
+    write_trailer_xml(out, cuts=cuts, music_path=music_path, music_duration=song_len, end=end,
+                      name=name, fps=seq_fps, width=ref.width, height=ref.height, music_offset=moff)
+    fx_path = out.with_name(out.stem + ".fx.json")
+    fx_path.write_text(json.dumps(trailer_fx(cuts, style, name, seq_fps), ensure_ascii=False), encoding="utf-8")
     fps = float(ref.fps)
     print(f"\nTayyor ({time.time() - t0:.0f} s): treyler {end:.1f} s, {len(cuts)} kadr, "
           f"temp {m.tempo:.0f} BPM")
@@ -209,9 +222,11 @@ def cmd_trailer(args: argparse.Namespace) -> int:
         print(f"  {i:>2}. {_tc(c.rec_in, fps)}  {c.clip.camera}-kamera  {c.clip.name:<28} "
               f"{_tc(c.src_in, fps)} ({c.rec_out - c.rec_in:.2f} s)")
     if args.report:
-        rep = {"name": name, "xml": str(out), "fps": fps, "music": str(music_path), "tempo": m.tempo, "length": end,
+        rep = {"name": name, "xml": str(out), "fx": str(fx_path), "style": style.key, "styleName": style.name,
+               "fps": fps, "music": str(music_path), "tempo": m.tempo, "length": end, "music_offset": moff,
                "cuts": [{"file": str(c.clip.info.path), "camera": c.clip.camera, "src_in": c.src_in,
-                         "src_out": c.src_out, "rec_in": c.rec_in, "rec_out": c.rec_out} for c in cuts]}
+                         "src_out": c.src_out, "rec_in": c.rec_in, "rec_out": c.rec_out, "speed": c.speed,
+                         "trans": c.trans_in[0] if c.trans_in else "", "zoom": bool(c.zoom)} for c in cuts]}
         Path(args.report).write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
@@ -260,6 +275,10 @@ def main(argv: list[str] | None = None) -> int:
                    help="Bo'lim papkasi (bir necha marta berish mumkin; standart: avtomatik)")
     r.add_argument("--musiqa", "--music", dest="music", help="Qo'shiq fayli")
     r.add_argument("--uzunlik", "--length", dest="length", type=float, default=60.0, help="soniya (standart 60)")
+    r.add_argument("--stil", "--style", dest="style", default=trailer_styles.DEFAULT,
+                   choices=[s.key for s in trailer_styles.STYLES], help="treyler stili")
+    r.add_argument("--boshidan", dest="from_start", action="store_true",
+                   help="qo'shiqni boshidan olish (standart: eng yaxshi joyi avtomatik)")
     r.add_argument("--name", help="Sequence nomi (standart: Treyler)")
     r.add_argument("--out", help="XML fayl yo'li")
     r.add_argument("--report", help="JSON hisobot yo'li")
