@@ -37,6 +37,12 @@
     return low.indexOf("musiqa") >= 0 || low.indexOf("music") >= 0 || low.indexOf("музыка") >= 0;
   }
 
+  // qo'lda tanlangan treyler kadrlari papkasi ("Treyler kadrlar")
+  function isPicksDir(name) {
+    var low = name.toLowerCase();
+    return low.indexOf("treyler") >= 0 || low.indexOf("trailer") >= 0 || low.indexOf("трейлер") >= 0;
+  }
+
   function walkVideos(fs, path, dir, out) {
     var names;
     try { names = fs.readdirSync(dir); } catch (e) { return out; }
@@ -64,8 +70,15 @@
   }
 
   /** Papka ichidagi kamera papkalari: {raqam: {files, bytes, folder}} */
+  /** Faylning qisqa izi: nomi (kichik harf) + hajmi -> 8 belgili hex (FNV-1a). Videoning o'zi o'qilmaydi. */
+  function fileId(name, bytes) {
+    var str = String(name).toLowerCase() + "|" + bytes, h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ("0000000" + h.toString(16)).slice(-8);
+  }
+
   function cameraDirs(fs, path, dir, strict) {
-    var cams = {}, files = 0, bytes = 0;
+    var cams = {}, files = 0, bytes = 0, ids = [];
     var subs;
     try { subs = fs.readdirSync(dir); } catch (e) { subs = []; }
     subs.forEach(function (sub) {
@@ -77,9 +90,9 @@
       var vids = walkVideos(fs, path, sp, []);
       if (!vids.length) return;
       var c = cams[cam] || (cams[cam] = { files: 0, bytes: 0, folder: sub });
-      vids.forEach(function (v) { c.files++; c.bytes += v.bytes; files++; bytes += v.bytes; });
+      vids.forEach(function (v) { c.files++; c.bytes += v.bytes; files++; bytes += v.bytes; ids.push(fileId(path.basename(v.path), v.bytes)); });
     });
-    return { cams: cams, files: files, bytes: bytes };
+    return { cams: cams, files: files, bytes: bytes, ids: ids };
   }
 
   /** To'y papkasini o'qish: bo'limlar (kamera papkalari bilan), zapis va musiqa.
@@ -88,7 +101,7 @@
    *  2) Aks holda ichidagi papkalar bo'limlar (Kuyov navkar, Nikoh ...).
    *  Zapis - eng katta audio fayl (Musiqa papkasidan tashqari), qo'shiqlar - qolganlari. */
   function scanFolder(fs, path, rootDir) {
-    var parts = [];
+    var parts = [], ids = [];
     var names = fs.readdirSync(rootDir).filter(function (n) { return n.charAt(0) !== "."; }).sort();
     function selfPart(r) {
       var nm = path.basename(rootDir) || rootDir;
@@ -96,22 +109,30 @@
     }
     var self = cameraDirs(fs, path, rootDir, true);
     if (self.files) {
-      parts.push(selfPart(self));
+      parts.push(selfPart(self)); ids = ids.concat(self.ids);
     } else {
       names.forEach(function (n) {
         var p = path.join(rootDir, n), st;
         try { st = fs.statSync(p); } catch (e) { return; }
-        if (!st.isDirectory() || n.toLowerCase() === OUT_DIR.toLowerCase() || isMusicDir(n)) return;
+        if (!st.isDirectory() || n.toLowerCase() === OUT_DIR.toLowerCase() || isMusicDir(n) || isPicksDir(n)) return;
         var r = cameraDirs(fs, path, p, false);
-        if (r.files) parts.push({ name: n, path: p, template: guessTemplate(n), cams: r.cams, files: r.files, bytes: r.bytes });
+        if (r.files) { parts.push({ name: n, path: p, template: guessTemplate(n), cams: r.cams, files: r.files, bytes: r.bytes }); ids = ids.concat(r.ids); }
       });
       if (!parts.length) {           // "1", "2", "3" kabi faqat raqamli kamera papkalari
         var loose = cameraDirs(fs, path, rootDir, false);
-        if (loose.files) parts.push(selfPart(loose));
+        if (loose.files) { parts.push(selfPart(loose)); ids = ids.concat(loose.ids); }
       }
     }
     parts.sort(function (a, b) {
       return (a.template === "navkar" ? 0 : 1) - (b.template === "navkar" ? 0 : 1);
+    });
+    var picksDir = null, picks = [];
+    names.forEach(function (n) {
+      if (picksDir || !isPicksDir(n) || n.toLowerCase() === OUT_DIR.toLowerCase()) return;
+      var p = path.join(rootDir, n);
+      try { if (!fs.statSync(p).isDirectory()) return; } catch (e) { return; }
+      picksDir = p;
+      picks = walkVideos(fs, path, p, []);
     });
     var audio = walkAudio(fs, path, rootDir, 0, false, []);
     // PluralEyes kabi dasturlar yasagan nusxalar (drift_corrected) boshqa kameraga moslab
@@ -123,7 +144,11 @@
     var music = audio.filter(function (a) { return a.music || (a.top && a !== zapis && a.bytes < ZAPIS_MIN_BYTES); })
       .sort(function (a, b) { return (b.music - a.music) || (a.path < b.path ? -1 : 1); })
       .map(function (a) { return a.path; });
-    return { root: rootDir, parts: parts, music: music,
+    if (!ids.length) picks.forEach(function (v) { ids.push(fileId(path.basename(v.path), v.bytes)); });   // faqat treyler kadrlari
+    var seen = {};
+    var fingerprint = ids.filter(function (x) { return seen[x] ? false : (seen[x] = 1); }).sort();
+    return { root: rootDir, parts: parts, music: music, picksDir: picksDir, fingerprint: fingerprint,
+             picks: picks.map(function (v) { return v.path; }), picksBytes: picks.reduce(function (a, v) { return a + v.bytes; }, 0),
              zapis: zapis ? zapis.path : null, zapisBytes: zapis ? zapis.bytes : 0,
              zapisCandidates: zapisList.map(function (a) { return { path: a.path, bytes: a.bytes }; }),
              outDir: path.join(rootDir, OUT_DIR) };
@@ -159,7 +184,18 @@
     return null;
   }
 
-  function partArgs(part, outDir, path, s, zapis) {
+  function partArgs(part, outDir, path, s, zapis, offsets) {
+    if (part.template === "navkar") {
+      // Kuyov navkar: kamera soati bo'yicha sinxron (kesishsiz); soat farqi qo'lda berilishi mumkin
+      var n = ["sync", part.path, "--name", part.name,
+        "--out", path.join(outDir, part.name + "_sama.xml"),
+        "--report", path.join(outDir, part.name + ".json"), "--workers", String(s.workers || 3), "--soat"];
+      Object.keys(offsets || {}).sort().forEach(function (cam) {
+        var v = String(offsets[cam] || "").trim();
+        if (v && OFFSET_RE.test(v)) n.push("--soat-farq", cam + "=" + (/^[+-]/.test(v) ? v : "+" + v));
+      });
+      return n;
+    }
     var a = ["ter", part.path, "--name", part.name,
       "--out", path.join(outDir, part.name + "_sama.xml"),
       "--report", path.join(outDir, part.name + ".json"),
@@ -170,6 +206,16 @@
     if (s.montaj !== false) a.push("--montaj");
     if (zapis) a.push("--zapis", zapis);
     return a;
+  }
+
+  var OFFSET_RE = /^[+-]?\d+(:\d{1,2}){0,2}([.,]\d+)?$/;
+  /** 83.2 -> "1 daq 23 s oldinda" (dvigateldagi fmt_offset bilan bir xil). */
+  function fmtOffset(sec) {
+    var a = Math.abs(sec);
+    if (a < 0.5) return "bir xil";
+    var t = Math.round(a), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60;
+    var out = (h ? h + " soat " : "") + (m ? m + " daq " : "") + (x || !(h || m) ? x + " s" : "");
+    return out.trim() + (sec > 0 ? " oldinda" : " orqada");
   }
 
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
@@ -207,6 +253,7 @@
     scan.parts.forEach(function (p) { a.push("--qism", p.path); });
     if (music) a.push("--musiqa", music);
     if (s.trailerFromStart) a.push("--boshidan");
+    if (scan.picksDir && scan.picks && scan.picks.length) a.push("--tanlangan", scan.picksDir);
     if (s.gpu) a.push("--gpu");
     return a;
   }
@@ -293,7 +340,7 @@
 
   return {
     VIDEO_EXTS: VIDEO_EXTS, AUDIO_EXTS: AUDIO_EXTS, OUT_DIR: OUT_DIR, cameraNumber: cameraNumber,
-    guessTemplate: guessTemplate, scanFolder: scanFolder, resolveEngine: resolveEngine,
-    partArgs: partArgs, trailerArgs: trailerArgs, TRAILER_STYLES: TRAILER_STYLES, trailerStyle: trailerStyle, parseLine: parseLine, run: run, explainError: explainError
+    guessTemplate: guessTemplate, scanFolder: scanFolder, fileId: fileId, resolveEngine: resolveEngine,
+    partArgs: partArgs, OFFSET_RE: OFFSET_RE, fmtOffset: fmtOffset, trailerArgs: trailerArgs, isPicksDir: isPicksDir, TRAILER_STYLES: TRAILER_STYLES, trailerStyle: trailerStyle, parseLine: parseLine, run: run, explainError: explainError
   };
 });
