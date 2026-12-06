@@ -3,7 +3,7 @@
   "use strict";
   var E = window.SamaEngine;
   var U = window.SamaUpdate;
-  var VERSION = "0.4.6";
+  var VERSION = "0.5.4";
 
   // ================================================================== muhit
   var nodeRequire = window.cep_node ? window.cep_node.require : (typeof window.require === "function" ? window.require : null);
@@ -71,7 +71,7 @@
       if (!eng) { setTimeout(function () { h.onExit(-1, ["Dvigatel topilmadi — Sozlamalarni tekshiring"]); }); return { cancel: function () {} }; }
       return E.run(N.cp, eng, args, h, { env: N.proc.env, platform: N.proc.platform });
     },
-    partArgs: function (part, scan) { ensureDir(scan.outDir); return E.partArgs(part, scan.outDir, N.path, S.settings, S.zapis); },
+    partArgs: function (part, scan) { ensureDir(scan.outDir); return E.partArgs(part, scan.outDir, N.path, S.settings, S.zapis, getOffsets(part.name)); },
     trailerArgs: function (scan, music) { ensureDir(scan.outDir); return E.trailerArgs(scan, N.path, S.settings, music); },
     update: function () { return { fs: N.fs, path: N.path, crypto: N.crypto, https: N.https, env: N.proc.env, extDir: extDir() }; },
     importXml: function (xml, name) { return jsx("sama_import", xml, name); },
@@ -123,6 +123,52 @@
     overlay: null      // "menu" | {soon: kalit}
   };
   function saveSettings() { saveLS("sama.settings", S.settings); }
+
+  // ================================================================== akkaunt
+  var A = !window.SamaAccount ? { on: false, loggedIn: function () { return true; }, isPaid: function () { return true; },
+    summary: function () { return { trial: true }; }, refresh: function () { return Promise.resolve(null); } } : window.SamaAccount.create({
+    store: { get: function (k) { return readLS(k, null); }, set: saveLS, del: function (k) { localStorage.removeItem(k); } },
+    https: N && !B.demo ? N.https : null,
+    openUrl: function (u) { B.openUrl ? B.openUrl(u) : window.open(u); }
+  });
+  if (B.demo) A.on = false;
+  function syncProfile() {
+    if (!A.on) return;
+    if (A.token && A.user) { S.profile = { name: A.user.first_name || A.user.name || "?" }; saveLS("sama.profile", S.profile); }
+    else if (!A.token) S.profile = null;
+  }
+  A.onChange = function () {
+    var was = !!S.profile;
+    syncProfile();
+    if (!was && S.profile) { S.route = "home"; toast("Xush kelibsiz, " + S.profile.name + "!"); }
+    renderSoon();
+  };
+  syncProfile();
+  function money(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
+
+  // to'y uchun tanga: birinchi ish boshlanganda bir marta yechiladi, qayta terish va treyler bepul
+  var gateWait = null;
+  function gate(key) {
+    if (!S.scan || A.isPaid(S.scan.root, S.scan.fingerprint)) return true;
+    if (gateWait) { if (gateWait.keys.indexOf(key) < 0) gateWait.keys.push(key); return false; }
+    var root = S.scan.root;
+    gateWait = { keys: [key] };
+    toast("Tanga tekshirilmoqda...");
+    A.spend(root, S.scan.fingerprint).then(function (r) {
+      var keys = gateWait.keys;
+      gateWait = null;
+      if (!S.scan || S.scan.root !== root) return;
+      if (r.ok) {
+        if (r.charged) toast("1 tanga yechildi — shu to'y uchun qayta terish va treyler bepul");
+        else if (r.how === "sub") toast("Obuna — tanga yechilmadi");
+        else if (r.how === "vip") toast("VIP — tanga yechilmadi");
+        keys.forEach(enqueue);
+      } else if (r.need) { S.overlay = { need: true }; render(); }
+      else if (r.login) { toast("Qaytadan kiring", true); render(); }
+      else toast(r.error || "Server xatosi", true);
+    });
+    return false;
+  }
 
   // ================================================================== yordamchilar
   function $(sel, el) { return (el || document).querySelector(sel); }
@@ -190,7 +236,19 @@
 
   // ================================================================== ishlar (dvigatel)
   function partByName(name) { return S.scan && S.scan.parts.filter(function (p) { return p.name === name; })[0]; }
-  function isSoonPart(p) { return p.template === "navkar"; }     // Kuyov navkar - tez kunda
+  function isSoonPart(p) { return false; }
+  function isNavkar(p) { return !!p && p.template === "navkar"; }
+  // Kuyov navkar: kameralar soati farqi (qo'lda), to'y papkasi bo'yicha saqlanadi
+  function getOffsets(part) {
+    var all = readLS("sama.offsets", {}), r = S.scan ? all[S.scan.root] || {} : {};
+    return r[part] || {};
+  }
+  function setOffset(part, cam, v) {
+    if (!S.scan) return;
+    var all = readLS("sama.offsets", {}), r = all[S.scan.root] = all[S.scan.root] || {}, o = r[part] = r[part] || {};
+    if (v) o[cam] = v; else delete o[cam];
+    saveLS("sama.offsets", all);
+  }
 
   function getJob(key) {
     if (!S.jobs[key]) {
@@ -278,6 +336,7 @@
     var j = getJob(key);
     if (j.status === "running" || j.status === "queued") return;
     if (key === "trailer" && !S.music) { toast("Treyler uchun 'Musiqa' papkasiga qo'shiq qo'ying", true); return; }
+    if (!gate(key)) return;
     j.status = "queued"; j.error = ""; j.pct = 0; j.step = "";
     S.queue.push(key);
     pump();
@@ -478,9 +537,20 @@
   function bar() {
     var name = S.profile ? S.profile.name : "?";
     return '<div class="bar"><div class="logo" data-go="home">S</div><div class="name" data-go="home">Sama <span>Production</span></div>' +
-      '<span class="pill gold" data-go="plan">' + ic("coin", 15) + "Sinov</span>" +
-      '<span class="pill" data-go="plan">Bepul <small>· cheksiz</small></span>' +
+      balancePills() +
       '<div class="avatar" data-act="menu" title="' + esc(name) + '">' + esc(name.charAt(0).toUpperCase()) + "</div></div>";
+  }
+
+  function balancePills() {
+    var m = A.summary();
+    if (m.trial) return '<span class="pill gold" data-go="plan">' + ic("coin", 15) + "Sinov</span>" +
+      '<span class="pill" data-go="plan">Bepul <small>· cheksiz</small></span>';
+    if (m.vip) return '<span class="pill gold" data-go="plan">' + ic("coin", 15) + "VIP</span>" +
+      '<span class="pill" data-go="plan">Cheksiz</span>';
+    if (m.sub) return '<span class="pill gold" data-go="plan">' + ic("coin", 15) + "Obuna</span>" +
+      '<span class="pill" data-go="plan">' + m.days + " kun <small>· cheksiz</small></span>";
+    return '<span class="pill gold" data-go="plan">' + ic("coin", 15) + m.coins + " tanga</span>" +
+      '<span class="pill" data-go="plan">' + (m.coins ? "<small>1 tanga = 1 to'y</small>" : "Sotib olish") + "</span>";
   }
 
   function sub(title, back, right) {
@@ -506,6 +576,7 @@
 
   // ================================================================== kirish
   function screenLogin() {
+    if (A.on) return screenTgLogin();
     return '<div class="login"><div class="logo">S</div><h1>Sama Production</h1>' +
       "<p class=\"sub\">To'y montaji — bir necha soatda. Kameralar sinxron, eng yaxshi kadrlar tanlangan, treyler tayyor.</p>" +
       '<div class="box">' +
@@ -515,6 +586,26 @@
         '<button class="btn gold wide" data-act="login">Kirish</button>' +
         '<div class="trial">' + ic("gift", 16) + " Sinov davrida hammasi bepul</div>" +
       "</div></div>";
+  }
+
+  function screenTgLogin() {
+    var L = A.login, body;
+    if (L && (L.state === "waiting" || L.state === "starting")) {
+      body = '<div class="alert gold">' + ic("tg", 16) + "<div><b>Telegram ochildi.</b> Botda <b>Start</b> ni bosing, keyin " +
+          "<b>“Raqamni yuborish”</b> tugmasi bilan telefon raqamingizni yuboring. Shu yerda o'zi kiradi.</div></div>" +
+        '<div class="dim" style="font-size:12px">' + (L.state === "starting" ? "Ulanmoqda..." : "Kutilmoqda...") + "</div>" +
+        (L.link ? '<button class="btn tg wide" data-act="tg-open">' + ic("tg", 18) + " Telegram'ni qayta ochish</button>" : "") +
+        '<button class="btn wide" data-act="tg-cancel">Bekor qilish</button>';
+    } else {
+      body = '<button class="btn tg wide" data-act="tg-login">' + ic("tg", 18) + " Telegram orqali kirish</button>" +
+        (L && L.state === "error" ? '<div class="alert red">' + esc(L.error) + "</div>" : "") +
+        (L && L.state === "expired" ? '<div class="alert red">Vaqt tugadi — qaytadan bosing</div>' : "") +
+        '<div class="dim" style="font-size:12px">Birinchi marta kirsangiz — akkaunt ochiladi. Parol shart emas.</div>' +
+        (A.config && A.config.free_coins ? '<div class="trial">' + ic("gift", 16) + " Ro'yxatdan o'tganga " + A.config.free_coins + " tanga sovg'a</div>" : "");
+    }
+    return '<div class="login"><div class="logo">S</div><h1>Sama Production</h1>' +
+      "<p class=\"sub\">To'y montaji — bir necha soatda. Kameralar sinxron, eng yaxshi kadrlar tanlangan, treyler tayyor.</p>" +
+      '<div class="box">' + body + "</div></div>";
   }
 
   // ================================================================== bosh sahifa
@@ -557,7 +648,7 @@
         tile("chapters", "Bo'limlar", { go: "chapters", badge: ["beta", "Beta"] }) +
         tile("trailer", "Treyler", { go: "trailer" }) +
         tile("mic", "Zapis", { go: "am", badge: ["new", "Yangi"] }) +
-        tile("vertical", "Kuyov navkar", { soon: "navkar", badge: ["soon", "Tez kunda"] }) +
+        tile("vertical", "Kuyov navkar", { go: "am", badge: ["new", "Yangi"] }) +
         tile("color", "Rang moslash", { soon: "color", badge: ["soon", "Tez kunda"] }) +
         tile("audio", "Ovoz tozalash", { soon: "audio", badge: ["soon", "Tez kunda"] }) +
         tile("vertical", "9:16 Reels", { soon: "reels", badge: ["soon", "Tez kunda"] }) +
@@ -618,7 +709,7 @@
     if (st === 0) return sub("Avtomontaj", "home") + wrap(steps(1) + pickCard());
     if (st === 2) return sub(title, "home") + wrap(amProgress());
     if (st === 3) return sub(title, "home", '<span class="st ok">Tayyor</span>') + wrap(amDone());
-    return sub(title, "home", '<span class="pill gold">' + ic("coin", 14) + "Sinov</span>") + wrap(amSetup());
+    return sub(title, "home", '<span class="pill gold" data-go="plan">' + ic("coin", 14) + esc(A.summary().label) + "</span>") + wrap(amSetup());
   }
 
   function pickCard() {
@@ -649,7 +740,7 @@
     var partOpts = sc.parts.map(function (p) {
       var soon = isSoonPart(p), on = !soon && !S.off[p.name];
       return '<div class="opt"' + (soon ? ' style="opacity:.55"' : "") + '><div class="t"><b>' + esc(p.name) + (soon ? soonBadge() : "") + "</b><span>" +
-        (soon ? "Kuyov navkar montaji tez kunda — hozircha treylerda ishlatiladi" : "Sinxron + kamera tanlash + kesish + bo'limlar") +
+        (soon ? "" : isNavkar(p) ? "Kamera soati bo'yicha sinxron (kesishsiz) — kameralar ustma-ust" : "Sinxron + kamera tanlash + kesish + bo'limlar") +
         '</span></div><span class="sw' + (on ? " on" : "") + '"' + (soon ? "" : ' data-act="part-toggle" data-name="' + esc(p.name) + '"') + "></span></div>";
     }).join("");
     var zc = sc.zapisCandidates || [];
@@ -813,7 +904,7 @@
       var c = clips[S.sel];
       var al = c.status === "unsynced"
         ? '<div class="alert red">' + ic("sync", 16) + "<div><b>Sinxron yo'q.</b> " + esc(c.note || "Ovozi boshqalarga mos kelmadi") + ". Premiere'da <b>qizil</b> — qo'lda surib qo'ying.</div></div>"
-        : c.status === "check" ? '<div class="alert gold">' + ic("sync", 16) + "<div><b>Tekshiring (" + c.confidence + "%).</b> Ovoz shovqinli — sinxronni ko'z bilan tasdiqlang.</div></div>" : "";
+        : c.status === "check" ? '<div class="alert gold">' + ic("sync", 16) + "<div><b>Tekshiring (" + c.confidence + "%).</b> " + esc(c.note || "Ovoz shovqinli — sinxronni ko'z bilan tasdiqlang") + ".</div></div>" : "";
       detail = '<div class="card"><h3><span class="cc" style="background:' + camColor(c.camera) + '">' + c.camera + "-kamera</span> " + esc(base(c.file)) + "</h3>" + al +
         '<div class="rows" style="margin-top:6px"><div class="rw"><span class="dim">Joyi</span><span class="mono">' + tc(c.start, r.fps) + "</span><span></span></div>" +
         '<div class="rw"><span class="dim">Uzunligi</span><span>' + hms(c.duration) + "</span><span></span></div>" +
@@ -824,7 +915,22 @@
     var share = r.montaj_summary && r.montaj_summary.share ? '<div class="dim" style="font-size:12px;margin-top:8px">Ekranda: ' + Object.keys(r.montaj_summary.share).map(function (k) {
       return k + "-kamera " + r.montaj_summary.share[k] + "%";
     }).join(" · ") + "</div>" : "";
-    return sub("Sinxronlash", "am", partSeg()) + wrap(
+    var clockCard = "";
+    if (r.clock_mode && r.cameras) {
+      var offs = getOffsets(S.part);
+      clockCard = '<div class="card"><h3>Kameralar soati<span class="r dim" style="font-size:11px">1-kameraga nisbatan</span></h3>' +
+        '<div class="rows">' + Object.keys(r.cameras).sort(function (a, b) { return a - b; }).map(function (cam) {
+          var ci = r.cameras[cam], how = { asosiy: "asos", ovoz: "ovozdan topildi", soat: "topilmadi — tekshiring", "qo'lda": "qo'lda", "qo'lda + ovoz": "qo'lda + ovoz" }[ci.how] || ci.how;
+          var first = cam === Object.keys(r.cameras).sort(function (a, b) { return a - b; })[0];
+          return '<div class="rw"><span><span class="cc" style="background:' + camColor(+cam) + '">' + cam + "</span></span><span>" +
+            (first ? "asos" : esc(E.fmtOffset(ci.offset)) + ' <span class="dim">· ' + esc(how) + "</span>") + "</span>" +
+            (first ? "<span></span>" : '<input type="text" class="offin" data-act="offs" data-cam="' + cam + '" placeholder="+1:23" value="' + esc(offs[cam] || "") + '" style="width:76px">') + "</div>";
+        }).join("") + "</div>" +
+        '<div class="hint" style="margin-top:6px">Kamera soati 1-kameradan qancha <b>oldinda</b> (+) yoki <b>orqada</b> (−): masalan <b>+1:23</b> yoki <b>-40</b>. ' +
+          "Bo'sh qoldirsangiz — ovozdan o'zi topadi.</div>" +
+        '<button class="btn sm gold" style="margin-top:8px" data-act="redo" data-key="p:' + esc(S.part) + '">↻ Qayta sinxronlash</button></div>';
+    }
+    return sub("Sinxronlash", "am", partSeg()) + wrap(clockCard +
       '<div class="stats4"><div class="st4 g"><b>' + (cnt.synced || 0) + '</b><span>Aniq</span></div><div class="st4 a"><b>' + (cnt.check || 0) + "</b><span>Tekshiring</span></div>" +
       '<div class="st4 r"><b>' + (cnt.unsynced || 0) + '</b><span>Sinxron yo\'q</span></div><div class="st4"><b>' + Math.round(cutSec / 60) + "</b><span>daq kesildi</span></div></div>" +
       '<div class="card"><h3>Timeline<span class="r">' + hms(L) + ' <button class="btn sm ghost" data-act="zoom" data-z="-1">−</button><button class="btn sm ghost" data-act="zoom" data-z="1">+</button></span></h3>' +
@@ -939,7 +1045,51 @@
   }
 
   // ================================================================== tarif
+  var PKG_INFO = {
+    m1: { items: ["Cheksiz to'y", "Hamma asboblar", "Yangilanishlar"], badge: ["gold", "Ommabop"], best: true, per: "/ oy" },
+    y1: { items: ["12 oy cheksiz", "2 oy bepul", "Birinchi bo'lib yangiliklar"], badge: ["new", "−2 oy"], per: "/ yil" },
+    c1: { items: ["1 to'y montaji", "Treyler ichida"] },
+    c5: { items: ["5 to'y montaji", "Muddatsiz"], badge: ["beta", "Tejamkor"] }
+  };
+  var PKG_DEFAULT = [{ key: "m1", title: "Oylik obuna", price: 390000 }, { key: "y1", title: "Yillik obuna", price: 3900000 },
+                     { key: "c1", title: "1 tanga", price: 60000 }, { key: "c5", title: "5 tanga", price: 250000 }];
+  function packages() {
+    var list = (A.config && A.config.packages) || PKG_DEFAULT, order = ["m1", "y1", "c1", "c5"];
+    return list.slice().sort(function (a, b) { return order.indexOf(a.key) - order.indexOf(b.key); });
+  }
+  function offerCard(p) {
+    var i = PKG_INFO[p.key] || { items: [] };
+    return '<div class="offer' + (i.best ? " best" : "") + '">' + (i.badge ? '<span class="badge ' + i.badge[0] + '">' + i.badge[1] + "</span>" : "") +
+      "<h4>" + esc(p.title) + '</h4><div class="p">' + money(p.price) + (i.per ? " <small>" + i.per + "</small>" : "") + "</div><ul>" +
+      i.items.map(function (x) { return "<li>" + x + "</li>"; }).join("") + '</ul><button class="btn' + (i.best ? " gold" : "") +
+      '" style="width:100%" data-act="buy" data-k="' + p.key + '">Sotib olish</button></div>';
+  }
+
   function screenPlan() {
+    if (!A.on) return screenPlanTrial();
+    var m = A.summary(), u = A.user || {};
+    var head = m.vip
+      ? '<div class="row"><div><div class="lbl">Joriy tarif</div><div class="big">👑 VIP</div></div>' +
+          '<div style="text-align:right"><div class="lbl">Cheklov</div><div class="big" style="color:var(--gold2)">yo\'q</div></div></div>' +
+          '<div class="lbl">VIP — hamma to\'ylar bepul, tanga yechilmaydi.</div>'
+      : m.sub
+      ? '<div class="row"><div><div class="lbl">Joriy tarif</div><div class="big">Obuna</div></div>' +
+          '<div style="text-align:right"><div class="lbl">Tugaydi</div><div class="big" style="color:var(--gold2)">' + m.days + " kun</div></div></div>" +
+          '<div class="meter"><i style="width:' + Math.min(100, Math.round(m.days / 30 * 100)) + '%"></i></div>' +
+          '<div class="lbl">Obuna davrida tanga sarflanmaydi. Zaxirada: ' + m.coins + " tanga</div>"
+      : '<div class="row"><div><div class="lbl">Balans</div><div class="big">' + m.coins + " tanga</div></div>" +
+          '<div style="text-align:right"><div class="lbl">Qilingan to\'ylar</div><div class="big" style="color:var(--gold2)">' + (u.weddings || 0) + "</div></div></div>" +
+          '<div class="lbl">1 tanga = 1 to\'y. Shu to\'yni qayta terish va treyler bepul.</div>';
+    return sub("Tarif va tangalar", "home", '<button class="btn sm" data-act="acc-refresh">Yangilash</button>') + wrap(
+      '<div class="plan">' + head + "</div>" +
+      '<div class="sec"><h2>Tariflar</h2><span>so\'mda</span></div>' +
+      '<div class="offers">' + packages().map(offerCard).join("") + "</div>" +
+      '<div class="note">' + ic("coin", 18) + "<div><b>Qanday to'lanadi?</b> Paketni tanlang → kartaga o'tkazing → chekni botga yuboring. " +
+        "Tasdiqlangach tanga shu yerga o'zi tushadi.</div></div>" +
+      '<div class="ref">' + ic("gift", 22) + "<div><b>Do'stingizni taklif qiling" + soonBadge() + "</b><span>U sinab ko'rsa — sizga 1 to'y bepul</span></div></div>");
+  }
+
+  function screenPlanTrial() {
     function offer(title, price, per, items, badge, best) {
       return '<div class="offer soonx' + (best ? " best" : "") + '">' + (badge ? '<span class="badge ' + badge[0] + '">' + badge[1] + "</span>" : "") +
         "<h4>" + title + '</h4><div class="p">' + price + (per ? " <small>" + per + "</small>" : "") + "</div><ul>" +
@@ -1028,7 +1178,6 @@
 
   // ================================================================== qo'shimcha oynalar
   var SOON = {
-    navkar: ["Kuyov navkar", "Kuyov navkar boshqacha montaj qilinadi: mashinalar, ko'cha, harakat. Alohida qoidalar bilan tez orada qo'shiladi. Hozircha navkar kadrlari treylerda ishlatiladi."],
     color: ["Rang moslash", "3 ta kamera rangini bir xil qiladi: biri sarg'ish, biri ko'kish bo'lsa ham — hammasi bir xil ko'rinadi."],
     audio: ["Ovoz tozalash", "Shovqin, shamol va g'uvillashni avtomatik kamaytiradi."],
     reels: ["9:16 Reels", "To'ydan Instagram va TikTok uchun vertikal qisqa klip."],
@@ -1037,6 +1186,7 @@
     sde: ["Same Day Edit", "To'y kechasining o'zida 3–5 daqiqalik klip."],
     tgchan: ["Telegram kanal", "Yangiliklar va qo'llanmalar kanali tez orada ochiladi."],
     pay: ["To'lov", "Tariflar va tanga sotib olish tez orada yoqiladi. Hozircha sinov davri — hammasi bepul."],
+    ref: ["Do'stni taklif qilish", "Do'stingiz sizning havolangiz orqali kirib birinchi to'yini qilsa — sizga 1 tanga sovg'a."],
     tglogin: ["Telegram orqali kirish", "Akkaunt Telegram orqali bo'ladi: bir bosishda kirasiz, tanga va obuna shu akkauntga yoziladi."]
   };
 
@@ -1044,13 +1194,31 @@
     var o = S.overlay;
     if (!o) return "";
     if (o === "menu") {
-      var name = S.profile ? S.profile.name : "";
-      return '<div class="menu-bg" data-act="close"></div><div class="menu"><div class="mh"><b>' + esc(name) + "</b><span>Sinov davri · cheksiz</span></div>" +
+      var name = S.profile ? S.profile.name : "", ms = A.summary();
+      var line = ms.trial ? "Sinov davri · cheksiz" : ms.vip ? "VIP · cheksiz" : ms.sub ? "Obuna · " + ms.days + " kun" : ms.coins + " tanga" +
+        (A.user && A.user.phone ? " · " + esc(A.user.phone) : "");
+      return '<div class="menu-bg" data-act="close"></div><div class="menu"><div class="mh"><b>' + esc(name) + "</b><span>" + line + "</span></div>" +
         '<a data-go="plan">' + ic("coin", 16) + " Tarif va tangalar</a>" +
-        '<a data-act="soon" data-k="pay">' + ic("gift", 16) + " Do'stni taklif qilish</a>" +
+        '<a data-act="soon" data-k="ref">' + ic("gift", 16) + " Do'stni taklif qilish</a>" +
         '<a data-go="settings">' + ic("gear", 16) + " Sozlamalar</a>" +
         '<a data-go="bug">' + ic("bug", 16) + " Xato haqida xabar</a>" +
         '<a class="red" data-act="logout">' + ic("out", 16) + " Chiqish</a></div>";
+    }
+    if (o.need) return sheet(ic("coin", 24), "Tanga yetmaydi",
+      "Yangi to'y uchun 1 tanga kerak. Balans: " + A.summary().coins + " tanga. Paketni tanlang:",
+      '<div class="offers">' + packages().map(offerCard).join("") + "</div>" + '<button class="btn wide" data-act="close">Keyinroq</button>');
+    if (o.pay) {
+      var d = o.pay, od = d.order || {};
+      return sheet(ic("coin", 24), "To'lov #" + od.id + " — " + esc(od.title || ""),
+        "Summa: <b>" + money(od.amount) + " so'm</b>",
+        '<div class="plan" style="gap:6px"><div class="lbl">Karta raqami</div>' +
+          '<div class="big" style="letter-spacing:1px;user-select:text">' + esc(d.card || "—") + "</div>" +
+          (d.card_owner ? '<div class="lbl">' + esc(d.card_owner) + "</div>" : "") +
+          '<button class="btn sm" data-act="copy-card" data-v="' + esc(d.card || "") + '">Nusxalash</button></div>' +
+        '<div class="alert gold">' + ic("tg", 16) + "<div>1) Shu kartaga <b>" + money(od.amount) + " so'm</b> o'tkazing.<br>" +
+          "2) Pastdagi tugmani bosing va botga <b>chek rasmini</b> yuboring.<br>3) Tasdiqlangach tanga o'zi tushadi.</div></div>" +
+        '<button class="btn tg wide" data-act="pay-open">' + ic("tg", 18) + " Chekni botga yuborish</button>" +
+        '<button class="btn wide" data-act="acc-refresh">To\'lov tushdimi? Tekshirish</button>');
     }
     var it = SOON[o.soon] || ["Tez kunda", ""];
     return '<div class="overlay" data-act="close-bg"><div class="sheet"><div class="grab"></div>' +
@@ -1058,6 +1226,12 @@
       "<h3>" + esc(it[0]) + " — tez kunda</h3><div class=\"muted\">" + esc(it[1]) + "</div>" +
       '<div class="alert gold">' + ic("clock", 16) + "<div>Tayyor bo'lganda dastur o'zi yangilanadi — hech narsa qayta o'rnatish shart emas.</div></div>" +
       '<button class="btn gold wide" data-act="close">Tushunarli</button></div></div>';
+  }
+
+  function sheet(icon, title, text, body) {
+    return '<div class="overlay" data-act="close-bg"><div class="sheet"><div class="grab"></div>' +
+      '<div style="width:48px;height:48px;border-radius:13px;display:grid;place-items:center;background:var(--goldbg);color:var(--gold2);border:1px solid var(--goldln)">' + icon + "</div>" +
+      "<h3>" + title + '</h3><div class="muted">' + text + "</div>" + body + "</div></div>";
   }
 
   // ================================================================== chizish
@@ -1108,8 +1282,34 @@
       var nm = ($("#lname").value || "").trim();
       if (!nm) { toast("Ismingizni yozing", true); return; }
       S.profile = { name: nm }; saveLS("sama.profile", S.profile); go("home");
-    } else if (a === "tg-login") { S.profile = S.profile || null; toast("Telegram orqali kirish tez kunda — hozircha ism bilan kiring"); }
-    else if (a === "logout") { if (confirm("Chiqasizmi?")) { S.profile = null; localStorage.removeItem("sama.profile"); S.overlay = null; render(); } }
+    } else if (a === "tg-login") {
+      if (A.on) A.startLogin(); else toast("Telegram orqali kirish tez kunda — hozircha ism bilan kiring");
+    }
+    else if (a === "tg-open") { if (A.login && A.login.link) B.openUrl ? B.openUrl(A.login.link) : window.open(A.login.link); }
+    else if (a === "tg-cancel") { A.cancelLogin(); render(); }
+    else if (a === "logout") {
+      if (confirm("Chiqasizmi?")) { A.logout(); S.profile = null; localStorage.removeItem("sama.profile"); S.overlay = null; render(); }
+    }
+    else if (a === "buy") {
+      var pk = t.getAttribute("data-k");
+      t.disabled = true;
+      A.order(pk).then(function (r) {
+        if (r.ok) S.overlay = { pay: r };
+        else toast(r.error || (r.login ? "Qaytadan kiring" : "Xato"), true);
+        render();
+      });
+    }
+    else if (a === "pay-open") { if (S.overlay && S.overlay.pay && S.overlay.pay.link) A.openUrl(S.overlay.pay.link); }
+    else if (a === "copy-card") { toast(copyText(t.getAttribute("data-v").replace(/\s+/g, "")) ? "Karta raqami nusxalandi" : "Nusxalab bo'lmadi"); }
+    else if (a === "acc-refresh") {
+      var before = A.summary();
+      A.refresh().then(function () {
+        var now = A.summary();
+        if (now.coins !== before.coins || now.days !== before.days) { toast("Balans yangilandi: " + (now.sub ? "obuna " + now.days + " kun" : now.coins + " tanga")); S.overlay = null; }
+        else toast("Hali tasdiqlanmagan — odatda bir necha daqiqa");
+        render();
+      });
+    }
     else if (a === "menu") { S.overlay = S.overlay === "menu" ? null : "menu"; render(); }
     else if (a === "close") { S.overlay = null; render(); }
     else if (a === "close-bg") { if (e.target === t) { S.overlay = null; render(); } }
@@ -1185,6 +1385,12 @@
     if (t.getAttribute("data-text")) { S.settings[t.getAttribute("data-text")] = t.value.trim(); saveSettings(); render(); }
     else if (a === "music") { S.music = t.value; render(); }
     else if (a === "zapis") { S.zapis = t.value || null; render(); }
+    else if (a === "offs") {
+      var v = t.value.trim();
+      if (v && !E.OFFSET_RE.test(v)) { toast("Masalan: +1:23 yoki -40", true); return; }
+      setOffset(S.part, t.getAttribute("data-cam"), v);
+      toast(v ? "Saqlandi — ↻ Qayta sinxronlash ni bosing" : "Olib tashlandi — ovozdan o'zi topadi");
+    }
   });
 
   document.addEventListener("keydown", function (e) {
@@ -1223,6 +1429,12 @@
   }
   setInterval(watchFolder, 5000);
   window.addEventListener("focus", watchFolder);
+  if (A.on) {
+    A.refresh();
+    var lastAcc = Date.now();
+    window.addEventListener("focus", function () { if (A.token && Date.now() - lastAcc > 60 * 1000) { lastAcc = Date.now(); A.refresh(); } });
+    setInterval(function () { if (A.token) A.refresh(); }, 10 * 60 * 1000);
+  }
   if (B.demo && B.onBoot) B.onBoot({ enqueue: enqueue, go: go, S: S, render: render });
   window.SamaApp = { S: S, go: go, render: render };
 })();
