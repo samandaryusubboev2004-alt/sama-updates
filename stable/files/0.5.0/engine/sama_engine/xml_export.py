@@ -345,9 +345,19 @@ def build_trailer_xml(cuts: list, music_path: Path, music_duration: float, end: 
                    f"<pathurl>{escape(path_url(info.path))}</pathurl>{_file_rate(info)}<duration>{info.frames}</duration>"
                    f"<media><video><samplecharacteristics>{_file_rate(info)}<width>{info.width}</width>"
                    f"<height>{info.height}</height></samplecharacteristics></video></media></file>")
+        zoom = getattr(c, "zoom", None) or []
+        motion = ""
+        if len(zoom) >= 2:
+            keys = "".join(f"<keyframe><when>{sin + min(b - a, round(t * f))}</when><value>{v:g}</value></keyframe>"
+                           for t, v in zoom)
+            motion = ("<filter><effect><name>Basic Motion</name><effectid>basic</effectid>"
+                      "<effectcategory>motion</effectcategory><effecttype>motion</effecttype>"
+                      "<mediatype>video</mediatype><parameter><parameterid>scale</parameterid><name>Scale</name>"
+                      f"<valuemin>0</valuemin><valuemax>1000</valuemax><value>{zoom[0][1]:g}</value>{keys}"
+                      "</parameter></effect></filter>")
         body += (f'<clipitem id="clipitem-{i}"><name>{escape(clip.name)}</name><enabled>TRUE</enabled>'
                  f"<duration>{seq_frames(clip, f)}</duration>{rate}<start>{a}</start><end>{b}</end>"
-                 f"<in>{sin}</in><out>{sout}</out>{fel}"
+                 f"<in>{sin}</in><out>{sout}</out>{fel}{motion}"
                  f"<labels><label2>{LABEL_BY_CAMERA.get(clip.camera, 'Iris')}</label2></labels></clipitem>")
     body += dissolve(seq_len - round(1.0 * f), seq_len, "end")   # qora ekranga yopilish
 
@@ -397,11 +407,14 @@ def trailer_fx(cuts: list, style, name: str, fps: Fraction) -> dict:
         tr = getattr(c, "trans_in", None)
         clips.append({
             "i": i, "speed": getattr(c, "speed", 1.0), "zoom": [[round(t, 3), round(v, 2)] for t, v in getattr(c, "zoom", [])],
-            "glitch": bool(getattr(c, "glitch", False)),
+            "glitch": bool(getattr(c, "glitch", False)), "hit": bool(getattr(c, "hit", False)),
+            "level": getattr(c, "level", "mid"),
+            "look": getattr(c, "look", None), "strip": getattr(c, "strip", None),
             "trans": ({"group": tr[0][len(FX):], "frames": max(2, round(tr[1] * float(fps)))}
                       if tr and tr[0].startswith(FX) else None),
             "rec_in": round(c.rec_in, 3), "rec_out": round(c.rec_out, 3),
         })
     return {"version": 1, "sequence": name, "style": style.key, "styleName": style.name, "fps": float(fps),
             "look": style.look, "letterbox": style.letterbox, "grain": style.grain,
-            "groups": TRANSITION_GROUPS, "clips": clips}
+            "groups": TRANSITION_GROUPS, "effects": [{"keys": list(k), "where": w} for k, w in style.effects],
+            "clips": clips}

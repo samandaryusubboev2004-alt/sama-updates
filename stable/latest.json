@@ -1,14 +1,14 @@
 {
- "version": "0.4.6",
+ "version": "0.5.0",
  "min_base": "0.2.0",
- "notes": "Treyler: to'y papkasida 'Treyler kadrlar' papkasini oching va yoqqan videolaringizni tashlang - treyler avval shulardan, vaqt tartibida yig'iladi; yetmasa qolganidan to'ldiriladi.",
- "date": "2026-12-06T10:57:20Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.6/",
+ "notes": "Akkaunt: Telegram orqali kirish. Tangalar: 1 tanga = 1 to'y (qayta terish va treyler bepul), ro'yxatdan o'tganga 2 tanga sovg'a. Panel ichidan tanga va obuna sotib olish.",
+ "date": "2026-12-06T16:45:45Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.5.0/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "7c6406ec03eddaa23391533e6295644fe0c78316f702af7ef9ca3242d78d1177",
+   "sha256": "af25293e6d22ca7d00f31ec7f761e1756b125b9ce41812142be2c881031ba8a6",
    "size": 1628
   },
   {
@@ -18,13 +18,18 @@
   },
   {
    "path": "panel/index.html",
-   "sha256": "70277c5e56b2233829631387df6e184d5b06c59777ca04c9a232fd7b82319df6",
-   "size": 447
+   "sha256": "a29152abbefc1d3fcfb8f92f25e0e3398beb24279f24379e52e79b7950b67a7f",
+   "size": 487
+  },
+  {
+   "path": "panel/js/account.js",
+   "sha256": "8304e15d634792a702a90943bd6cf573bb30f738449a95e16451bd63aa17edda",
+   "size": 10675
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "9b76cac9d9f42108a547113730e656e4951da9721145832916c5b2b6c149de4c",
-   "size": 79856
+   "sha256": "b957d64a82d5fffe2b9af8865eec052538410fa33625fa31f9510a56872b7c19",
+   "size": 90743
   },
   {
    "path": "panel/js/demo.js",
@@ -48,12 +53,12 @@
   },
   {
    "path": "panel/version.json",
-   "sha256": "f2ebaaa68cb5aeea3bf7ca71a1d4f72990c224468d0253cd8c5dc870c8c252c3",
+   "sha256": "de90099d7494ae3e1e6d6474a8a744a9b15f7aed53884f1d7243725265376b7c",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "76c67a869d19c4ac78a6a161bbf1f5025da5e0438a7cbfe6fb4b57aaef0c938a",
+   "sha256": "60ea551ef9a6d4cafccedb54b31ed0948d3bcc58ebc4d7ec0eb7e6c0705eaea6",
    "size": 156
   },
   {
