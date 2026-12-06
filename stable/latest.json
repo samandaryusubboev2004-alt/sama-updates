@@ -1,14 +1,14 @@
 {
- "version": "0.5.0",
+ "version": "0.5.1",
  "min_base": "0.2.0",
- "notes": "Akkaunt: Telegram orqali kirish. Tangalar: 1 tanga = 1 to'y (qayta terish va treyler bepul), ro'yxatdan o'tganga 2 tanga sovg'a. Panel ichidan tanga va obuna sotib olish.",
- "date": "2026-12-06T16:45:45Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.5.0/",
+ "notes": "Tuzatish: panel bo'sh ochilib qolishi. Endi xato bo'lsa ham panel Yangilash tugmasini ko'rsatadi.",
+ "date": "2026-12-06T16:49:53Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.5.1/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "af25293e6d22ca7d00f31ec7f761e1756b125b9ce41812142be2c881031ba8a6",
+   "sha256": "5dc73ba2927deb351f045abb1472efd56e3f19ebde98f55f337c231d3413113e",
    "size": 1628
   },
   {
@@ -18,18 +18,18 @@
   },
   {
    "path": "panel/index.html",
-   "sha256": "a29152abbefc1d3fcfb8f92f25e0e3398beb24279f24379e52e79b7950b67a7f",
-   "size": 487
+   "sha256": "6fe4fceba689537393f75512a994e9325b59a6fada2a7077571db2fad78c4aad",
+   "size": 525
   },
   {
    "path": "panel/js/account.js",
-   "sha256": "8304e15d634792a702a90943bd6cf573bb30f738449a95e16451bd63aa17edda",
-   "size": 10675
+   "sha256": "c3150742b05b57cea007ed79edfc86e2ec23c1044c6a47e3ca41c0823a5a8e59",
+   "size": 10768
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "b957d64a82d5fffe2b9af8865eec052538410fa33625fa31f9510a56872b7c19",
-   "size": 90743
+   "sha256": "9b31e4d12baf07b703649b58276ef441600ed082b94cc633f466b20a4c31b2d2",
+   "size": 90969
   },
   {
    "path": "panel/js/demo.js",
@@ -40,6 +40,11 @@
    "path": "panel/js/engine.js",
    "sha256": "be80d28803c2a8f25acfbd9d01a1c5033b855efc72aee96dc9badb72a1c14c16",
    "size": 16417
+  },
+  {
+   "path": "panel/js/guard.js",
+   "sha256": "d82c4878adfdd9e0dd3b0ca115214186216fbe3bbb52fe388ee125a663eda864",
+   "size": 3383
   },
   {
    "path": "panel/js/update.js",
@@ -53,12 +58,12 @@
   },
   {
    "path": "panel/version.json",
-   "sha256": "de90099d7494ae3e1e6d6474a8a744a9b15f7aed53884f1d7243725265376b7c",
+   "sha256": "219fd18ec5da58ed16ac7af78679dcae57a0af51b1166ead017971884eb0c47b",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "60ea551ef9a6d4cafccedb54b31ed0948d3bcc58ebc4d7ec0eb7e6c0705eaea6",
+   "sha256": "a5a3490c2a5c7dead50818269dfd2d45a43bf15faefe733d4e003c041098f305",
    "size": 156
   },
   {
