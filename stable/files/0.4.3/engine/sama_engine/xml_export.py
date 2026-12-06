@@ -304,8 +304,12 @@ def _audio_file_el(fid: str, path: Path, frames: int, rate: str) -> str:
             f"</samplecharacteristics><channelcount>2</channelcount></audio></media></file>")
 
 
+XML_TRANSITIONS = {"xd": "Cross Dissolve", "white": "Dip to White", "black": "Dip to Black"}
+
+
 def build_trailer_xml(cuts: list, music_path: Path, music_duration: float, end: float, name: str,
-                      fps: Fraction, width: int = 1920, height: int = 1080, fade_s: float = 2.0) -> str:
+                      fps: Fraction, width: int = 1920, height: int = 1080, fade_s: float = 2.0,
+                      music_offset: float = 0.0) -> str:
     """Treyler sequence'i: V1 - kadrlar (bitlarga terilgan), A1 - musiqa (oxirida so'nadi)."""
     tb, ntsc = _rate(fps)
     rate = f"<rate><timebase>{tb}</timebase><ntsc>{'TRUE' if ntsc else 'FALSE'}</ntsc></rate>"
@@ -314,9 +318,9 @@ def build_trailer_xml(cuts: list, music_path: Path, music_duration: float, end: 
     files: dict[int, str] = {}
     body = ""
 
-    def dissolve(a: int, b: int, align: str) -> str:
+    def dissolve(a: int, b: int, align: str, kind: str = "Cross Dissolve") -> str:
         return (f"<transitionitem><start>{a}</start><end>{b}</end><alignment>{align}</alignment>{rate}"
-                "<effect><name>Cross Dissolve</name><effectid>Cross Dissolve</effectid>"
+                f"<effect><name>{kind}</name><effectid>{kind}</effectid>"
                 "<effectcategory>Dissolve</effectcategory><effecttype>transition</effecttype>"
                 "<mediatype>video</mediatype></effect></transitionitem>")
 
@@ -327,6 +331,10 @@ def build_trailer_xml(cuts: list, music_path: Path, music_duration: float, end: 
         a, b = round(c.rec_in * f), round(c.rec_out * f)
         sin = round(c.src_in * f)
         sout = sin + (b - a)
+        tr = getattr(c, "trans_in", None)
+        if tr and tr[0] in XML_TRANSITIONS and i > 1:
+            h = max(1, round(tr[1] * f / 2))
+            body += dissolve(a - h, a + h, "center", XML_TRANSITIONS[tr[0]])
         key = id(clip)
         if key in files:
             fel = f'<file id="{files[key]}"/>'
@@ -344,17 +352,20 @@ def build_trailer_xml(cuts: list, music_path: Path, music_duration: float, end: 
     body += dissolve(seq_len - round(1.0 * f), seq_len, "end")   # qora ekranga yopilish
 
     mframes = round(music_duration * f)
+    moff = round(music_offset * f)            # qo'shiqning qaysi joyidan (Reels: avj joyi)
     fade_from = max(0, seq_len - round(fade_s * f))
     levels = ("<filter><effect><name>Audio Levels</name><effectid>audiolevels</effectid>"
               "<effectcategory>audiolevels</effectcategory><effecttype>audiolevels</effecttype>"
               "<mediatype>audio</mediatype><parameter><parameterid>level</parameterid><name>Level</name>"
               "<valuemin>0</valuemin><valuemax>3.98109</valuemax><value>1</value>"
-              f"<keyframe><when>{fade_from}</when><value>1</value></keyframe>"
-              f"<keyframe><when>{seq_len}</when><value>0</value></keyframe>"
+              + (f"<keyframe><when>{moff}</when><value>0</value></keyframe>"
+                 f"<keyframe><when>{moff + round(0.3 * f)}</when><value>1</value></keyframe>" if moff else "")
+              + f"<keyframe><when>{moff + fade_from}</when><value>1</value></keyframe>"
+              f"<keyframe><when>{moff + seq_len}</when><value>0</value></keyframe>"
               "</parameter></effect></filter>")
     music = (f'<clipitem id="clipitem-music"><name>{escape(music_path.name)}</name><enabled>TRUE</enabled>'
              f"<duration>{mframes}</duration>{rate}<start>0</start><end>{seq_len}</end>"
-             f"<in>0</in><out>{seq_len}</out>{_audio_file_el('file-music', music_path, mframes, rate)}"
+             f"<in>{moff}</in><out>{moff + seq_len}</out>{_audio_file_el('file-music', music_path, mframes, rate)}"
              f"<sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack>{levels}"
              f"</clipitem>")
 
@@ -375,3 +386,22 @@ def write_trailer_xml(out: Path, **kw) -> None:
     tmp = out.with_name(out.name + ".tmp")
     tmp.write_text(build_trailer_xml(**kw), encoding="utf-8")
     os.replace(tmp, out)
+
+
+def trailer_fx(cuts: list, style, name: str, fps: Fraction) -> dict:
+    """Premiere'ga import qilingandan keyin panel qo'llaydigan ishlar (host.jsx: sama_trailerFx).
+    Klip tartibi = V1 dagi tartib."""
+    from .trailer_styles import FX, TRANSITION_GROUPS
+    clips = []
+    for i, c in enumerate(cuts):
+        tr = getattr(c, "trans_in", None)
+        clips.append({
+            "i": i, "speed": getattr(c, "speed", 1.0), "zoom": [[round(t, 3), round(v, 2)] for t, v in getattr(c, "zoom", [])],
+            "glitch": bool(getattr(c, "glitch", False)),
+            "trans": ({"group": tr[0][len(FX):], "frames": max(2, round(tr[1] * float(fps)))}
+                      if tr and tr[0].startswith(FX) else None),
+            "rec_in": round(c.rec_in, 3), "rec_out": round(c.rec_out, 3),
+        })
+    return {"version": 1, "sequence": name, "style": style.key, "styleName": style.name, "fps": float(fps),
+            "look": style.look, "letterbox": style.letterbox, "grain": style.grain,
+            "groups": TRANSITION_GROUPS, "clips": clips}

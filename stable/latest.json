@@ -1,14 +1,14 @@
 {
- "version": "0.4.2",
+ "version": "0.4.3",
  "min_base": "0.2.0",
- "notes": "Treyler: 'kadrlar yetmadi' xatosi tuzatildi. Yangilanish endi panel ochiq turganda ham o'zi chiqadi.",
- "date": "2026-12-06T10:22:11Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.2/",
+ "notes": "Treyler: 'kadrlari soni mos emas' xatosi tuzatildi - effektlar endi aynan yangi treyler sequence'iga qo'yiladi.",
+ "date": "2026-12-06T10:26:06Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.3/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "d9815193befdfd40bfd20df141da00b6cf02161380b353f742b0b731aacece55",
+   "sha256": "4956166516fc110c28e2c612bd2f217110829543e43fb75344df387e5ef784c4",
    "size": 1628
   },
   {
@@ -23,8 +23,8 @@
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "dc542a5c829f7fd454fb94d92b5dfe7a5bb4683297c6927f9d7b9f16a7c79682",
-   "size": 77758
+   "sha256": "af354d66117bf6a5144f86da3f46d9222e344d6424e02609b9a1d13a1a5c9472",
+   "size": 77778
   },
   {
    "path": "panel/js/demo.js",
@@ -43,17 +43,17 @@
   },
   {
    "path": "panel/jsx/host.jsx",
-   "sha256": "44da5db474276e0116441c99168f86c678004881218ffc107b0a182ad280e1fe",
-   "size": 14916
+   "sha256": "123c2e48af56a3ec3e96fb5ed07336968713117a88a300fa6f72c91559c4bb7e",
+   "size": 16133
   },
   {
    "path": "panel/version.json",
-   "sha256": "c31f86987a420f7bcdd1e98b63d4f76d6172ccbfa345a509919689688dca559e",
+   "sha256": "c68dba0d69a6930bbaa54d18abe82c68b40febd65502e4812ff6cb0503f8fff1",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "af88f51894b63cd4a8889164cf3049d3d2113659f130aab853b0ea5a73de3ceb",
+   "sha256": "906f864ca07b7187b385f01852d79ceb9bc724c75e7208bfaf18b9e774d78350",
    "size": 156
   },
   {

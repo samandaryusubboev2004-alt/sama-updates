@@ -172,11 +172,37 @@
     return a;
   }
 
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+
+  // dvigateldagi trailer_styles.py bilan bir xil (test tekshiradi)
+  var TRAILER_STYLES = [
+    { key: "klassik", name: "Klassik nafis", tag: "dissolve · asta zoom · iliq", desc: "Sokin joylarda yumshoq dissolve, asta yaqinlashish, iliq rang. Har qanday to'yga mos." },
+    { key: "energiya", name: "Energiya", tag: "har bitda · chaqnash · punch zoom", desc: "Har bitda kesish, zarbada oq chaqnash va keskin zoom. Raqs va karnay-surnay uchun." },
+    { key: "hissiy", name: "Hissiy (nikoh)", tag: "slow-mo · uzun kadr · dissolve", desc: "Uzun kadrlar, sekinlashtirilgan, dissolve va asta yaqinlashish. Nikoh, ota-ona duosi." },
+    { key: "kotariluvchi", name: "Ko'tariluvchi", tag: "sekin → tez · avjda portlash", desc: "Boshida sekin va sokin, oxiriga qarab tezlashib, avjda chaqnash bilan portlaydi." },
+    { key: "aejuice", name: "AEJuice dinamik", tag: "AEJuice zoom/spin o'tishlar", desc: "O'rnatilgan AEJuice o'tishlari (zoom, spin) takt boshlarida, orasida keskin zoom." },
+    { key: "kino", name: "Kinematografik", tag: "letterbox · slow-mo · kino rang", desc: "Kino formati (qora chiziqlar), sekin harakat, sovuq-iliq rang, uzun dissolve." },
+    { key: "retro", name: "Retro / plyonka", tag: "don · so'nik rang · film burn", desc: "Plyonka donadorligi, so'nik rang, film burn o'tishlari. Nostalgik kayfiyat." },
+    { key: "glitch", name: "Glitch zamonaviy", tag: "glitch · punch zoom · kontrast", desc: "Glitch o'tishlar va effektlar, keskin zoom, sovuq kontrast. Yoshlar uchun." },
+    { key: "reels", name: "Reels 30 s", tag: "30 s · qo'shiq avjidan", desc: "30 soniya, qo'shiqning eng avj joyidan - tez va yorqin. Instagram/Telegram uchun." },
+    { key: "yoruglik", name: "Yorug'lik", tag: "light leak · yorqin · iliq", desc: "Light leak va chaqnash o'tishlari, yorqin iliq rang, yumshoq yaqinlashish." }
+  ];
+
+  function trailerStyle(key) {
+    for (var i = 0; i < TRAILER_STYLES.length; i++) if (TRAILER_STYLES[i].key === key) return TRAILER_STYLES[i];
+    return TRAILER_STYLES[0];
+  }
+
   function trailerArgs(scan, path, s, music) {
-    var a = ["treyler", scan.root, "--name", "Treyler",
-      "--out", path.join(scan.outDir, "Treyler_sama.xml"),
+    // har bir variant o'z nomi va fayli bilan: Premiere'da eskisi bilan aralashmaydi,
+    // nomida qo'shiq ko'rinadi (qaysi musiqaga terilgani darhol bilinadi)
+    var song = music ? path.basename(music).replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 40) : "";
+    var d = new Date(), stamp = d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + "_" + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
+    var st = trailerStyle(s.trailerStyle);
+    var a = ["treyler", scan.root, "--name", "Treyler - " + st.name + (song ? " - " + song : ""),
+      "--out", path.join(scan.outDir, "Treyler_" + stamp + ".xml"),
       "--report", path.join(scan.outDir, "Treyler.json"),
-      "--uzunlik", String(s.trailerLen || 60), "--sezgirlik", String(s.sens), "--workers", String(s.workers || 3)];
+      "--uzunlik", String(s.trailerLen || 60), "--stil", st.key, "--sezgirlik", String(s.sens), "--workers", String(s.workers || 3)];
     scan.parts.forEach(function (p) { a.push("--qism", p.path); });
     if (music) a.push("--musiqa", music);
     if (s.gpu) a.push("--gpu");
@@ -266,6 +292,6 @@
   return {
     VIDEO_EXTS: VIDEO_EXTS, AUDIO_EXTS: AUDIO_EXTS, OUT_DIR: OUT_DIR, cameraNumber: cameraNumber,
     guessTemplate: guessTemplate, scanFolder: scanFolder, resolveEngine: resolveEngine,
-    partArgs: partArgs, trailerArgs: trailerArgs, parseLine: parseLine, run: run, explainError: explainError
+    partArgs: partArgs, trailerArgs: trailerArgs, TRAILER_STYLES: TRAILER_STYLES, trailerStyle: trailerStyle, parseLine: parseLine, run: run, explainError: explainError
   };
 });
