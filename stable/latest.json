@@ -1,14 +1,14 @@
 {
- "version": "0.3.0",
+ "version": "0.3.1",
  "min_base": "0.2.0",
- "notes": "Yangi dizayn: bosh sahifa, salomlashuv, tarif, sozlamalar",
- "date": "2026-12-05T21:38:00Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.3.0/",
+ "notes": "Sinxron qayta yozildi: kamera soati bilan zapisga moslash, 29.97 kadr xatosi tuzatildi",
+ "date": "2026-12-06T08:19:38Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.3.1/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "e62b3ce57031f5dfd8c95bb794b24ec8e558ff83e7b7dcbf65150761a375c45d",
+   "sha256": "92af695db6299f57d83b5d19a93e21e92fa51cf25a7016865bb63a76b198fde4",
    "size": 1628
   },
   {
@@ -23,7 +23,7 @@
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "2185f4d5f96ad649a5a338f79180d4acea550d2a903122593c7c0ef1b207e7ec",
+   "sha256": "02478b4efebfc1926d884921b7d35fb0c79f0304a1a9c9746696df2730873984",
    "size": 71650
   },
   {
@@ -33,8 +33,8 @@
   },
   {
    "path": "panel/js/engine.js",
-   "sha256": "e67f0611d40c12919be65dcceb4a6cf7cd3f7d4ae9b99580710816dc60d37aeb",
-   "size": 12213
+   "sha256": "d103957b89515035ab12785bd53fc1ce12aca22333d23f9ba57f1a284d24a17e",
+   "size": 12508
   },
   {
    "path": "panel/js/update.js",
@@ -48,23 +48,28 @@
   },
   {
    "path": "panel/version.json",
-   "sha256": "a28b9fbf8bea26bea3cb84a119dbccd943fb8273edd73e14ccdf4dadad358a28",
+   "sha256": "72f8f425b1dca23cf89e2402b4508b571e672507d977183333e43327e5af0123",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "7472567780cae86475d8c7aa4e65f0c289bc025f29e6702ad474f1570b34a772",
+   "sha256": "0b8ff68ff09c2f6f677cc6528344483cbdbb2df2346f519e6fa1f5efaad40e9a",
    "size": 156
   },
   {
    "path": "engine/sama_engine/__main__.py",
-   "sha256": "06c9c2bcb21fb34e49544725cf995b6ed3ad97a6d663fd9f796caf57e393665f",
-   "size": 14208
+   "sha256": "2dbb6af3a14cf8dbd5620298b5f65f878c6eb44f166b46b96e1cbe2465373c09",
+   "size": 14148
+  },
+  {
+   "path": "engine/sama_engine/align.py",
+   "sha256": "3840ee2745c90d4af102a7f6007347dc6a998cb014af31d696f2a190ae084320",
+   "size": 23200
   },
   {
    "path": "engine/sama_engine/audio.py",
-   "sha256": "464fa9158b300079c87631391cf7808be240ba4dddcefc76221b4b5c0fd0f40e",
-   "size": 2770
+   "sha256": "5879dfeb19e501129f48a555320310543934f58dc92d83288081dae8958952b5",
+   "size": 4673
   },
   {
    "path": "engine/sama_engine/cache.py",
@@ -103,8 +108,8 @@
   },
   {
    "path": "engine/sama_engine/sync.py",
-   "sha256": "8c3ba6b4f7952bd9098b75c7bf77de38089504f375354629a4b62636cf205bd5",
-   "size": 14922
+   "sha256": "c64d737e79603856e09b48eae138e9665d5aff5b5bf7d8b3b3925c2f2b85b3b7",
+   "size": 15242
   },
   {
    "path": "engine/sama_engine/tools.py",
@@ -123,8 +128,8 @@
   },
   {
    "path": "engine/sama_engine/xml_export.py",
-   "sha256": "775ac663bb4884dcad4b13a780678d4571c64783d669fb8d9b5cc07b400cefc3",
-   "size": 17820
+   "sha256": "b401ad65da5b97ba36ce2443a8af3498e069fd5baccd5d48cf3008480afed537",
+   "size": 18642
   }
  ]
 }
