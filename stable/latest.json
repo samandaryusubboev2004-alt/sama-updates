@@ -1,14 +1,14 @@
 {
- "version": "0.4.5",
+ "version": "0.4.6",
  "min_base": "0.2.0",
- "notes": "Yangi treyler stili 'Klip (namunadek)': har bitda kesish, qora fonda chiziqli kirish, oq-qora yorqin qism, chaqnash bilan rangliga o'tish, doimiy zoom.",
- "date": "2026-12-06T10:46:21Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.5/",
+ "notes": "Treyler: to'y papkasida 'Treyler kadrlar' papkasini oching va yoqqan videolaringizni tashlang - treyler avval shulardan, vaqt tartibida yig'iladi; yetmasa qolganidan to'ldiriladi.",
+ "date": "2026-12-06T10:57:20Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.6/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "17598ddc41b9e9253bc1730651a22ce857ea8b906917e4927f4c3c2cececf651",
+   "sha256": "7c6406ec03eddaa23391533e6295644fe0c78316f702af7ef9ca3242d78d1177",
    "size": 1628
   },
   {
@@ -23,8 +23,8 @@
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "c53352b5bd20e223c06a07e6c0b41110d283f0826ba155aceec404f0c06aa20b",
-   "size": 78744
+   "sha256": "9b76cac9d9f42108a547113730e656e4951da9721145832916c5b2b6c149de4c",
+   "size": 79856
   },
   {
    "path": "panel/js/demo.js",
@@ -33,8 +33,8 @@
   },
   {
    "path": "panel/js/engine.js",
-   "sha256": "357aa4d8f0d9671eeb8b6d8cc28ba24b79768f0e2099099fc0616b2b063c00c5",
-   "size": 15533
+   "sha256": "be80d28803c2a8f25acfbd9d01a1c5033b855efc72aee96dc9badb72a1c14c16",
+   "size": 16417
   },
   {
    "path": "panel/js/update.js",
@@ -48,18 +48,18 @@
   },
   {
    "path": "panel/version.json",
-   "sha256": "3325d67ad066a96f816515d0f619a30f6f966b051eeb4f7ddc0ce884e96b3f55",
+   "sha256": "f2ebaaa68cb5aeea3bf7ca71a1d4f72990c224468d0253cd8c5dc870c8c252c3",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "001e7568950f83977d96a0e8cb6e8be002bc8ecd70164964aea205ca2b4d8955",
+   "sha256": "76c67a869d19c4ac78a6a161bbf1f5025da5e0438a7cbfe6fb4b57aaef0c938a",
    "size": 156
   },
   {
    "path": "engine/sama_engine/__main__.py",
-   "sha256": "afd219fdc7ea96642c5ca19acb185e1a35324fc8d2d6e39a023c6acb98a5224c",
-   "size": 15476
+   "sha256": "fd5486dc5453d74392b7e1c23c6e89985dfd1fdc75bee07b18977ef4d16c099b",
+   "size": 16596
   },
   {
    "path": "engine/sama_engine/align.py",
@@ -92,6 +92,11 @@
    "size": 5147
   },
   {
+   "path": "engine/sama_engine/picks.py",
+   "sha256": "52da5b156c2dfd4bba8c38b790e5f997c6cca964ba4c0ebbee0bd31f5c6efbdc",
+   "size": 3970
+  },
+  {
    "path": "engine/sama_engine/probe.py",
    "sha256": "f2d02b50b981513d1d43dd03b6418ccd8d8aa1500b2cb270d21d096ec2ffb749",
    "size": 4589
@@ -118,8 +123,8 @@
   },
   {
    "path": "engine/sama_engine/trailer.py",
-   "sha256": "953e2faeec9aa2a7e704e9b4878b315b42660943a02b18f63aeaf15b33d451a8",
-   "size": 17832
+   "sha256": "58f99bc80e0547ddb4190eb6e243a1a55d42b710f3cfe8aa9afbf6385d65a755",
+   "size": 19560
   },
   {
    "path": "engine/sama_engine/trailer_styles.py",
