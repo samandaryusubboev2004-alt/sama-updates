@@ -1,14 +1,14 @@
 {
- "version": "0.4.1",
+ "version": "0.4.2",
  "min_base": "0.2.0",
- "notes": "Treyler: 'yaroqli kadrlar yetmadi' xatosi tuzatildi - uzun kadrli stillarda material yetmasa kadr bitga bo'linadi.",
- "date": "2026-12-06T10:18:58Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.1/",
+ "notes": "Treyler: 'kadrlar yetmadi' xatosi tuzatildi. Yangilanish endi panel ochiq turganda ham o'zi chiqadi.",
+ "date": "2026-12-06T10:22:11Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.2/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "4ec292a99a2b8acec1879aa88f36e7be529218bcdc54bf6c684a5b2943311201",
+   "sha256": "d9815193befdfd40bfd20df141da00b6cf02161380b353f742b0b731aacece55",
    "size": 1628
   },
   {
@@ -23,8 +23,8 @@
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "72dab02ad8428fcc480092c681a02a87b48336961030ef87339e3adce3437e4c",
-   "size": 77168
+   "sha256": "dc542a5c829f7fd454fb94d92b5dfe7a5bb4683297c6927f9d7b9f16a7c79682",
+   "size": 77758
   },
   {
    "path": "panel/js/demo.js",
@@ -48,12 +48,12 @@
   },
   {
    "path": "panel/version.json",
-   "sha256": "3e984a22ec92f310aebe9ef8397d31ebad6f20486d63994bff6c002ddeaa8891",
+   "sha256": "c31f86987a420f7bcdd1e98b63d4f76d6172ccbfa345a509919689688dca559e",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "79229624297d05512e4359b683331195050fc111aea795b7758cb70e6b1e8475",
+   "sha256": "af88f51894b63cd4a8889164cf3049d3d2113659f130aab853b0ea5a73de3ceb",
    "size": 156
   },
   {
