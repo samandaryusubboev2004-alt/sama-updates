@@ -30,7 +30,7 @@ TRANSITION_GROUPS = {
               "fallback": "Dip to White"},
     "film":  {"keys": ["film burn", "burn", "film", "Film Dissolve"], "fallback": "Film Dissolve"},
     "spin":  {"keys": ["spin", "whip", "swipe", "rotat", "roll", "push"], "fallback": "Cross Zoom"},
-    "blur":  {"keys": ["blur", "VR Spherical Blur"], "fallback": "Cross Dissolve"},
+    "blur":  {"keys": ["zoom blur", "motion blur", "blur", "VR Spherical Blur"], "fallback": "Cross Zoom"},
 }
 
 
@@ -56,6 +56,7 @@ class Style:
     glitch_fx: bool = False           # avjdagi qisqa kadrlarga glitch effekti
     look: dict = field(default_factory=dict)   # Lumetri Color: xususiyat nomi -> qiymat
     effects: tuple = ()              # (kalit so'zlar, qayerga) - Effects panelidan qo'shimcha effektlar
+    special: str = ""                 # maxsus tuzilma: "klip" - namuna videodagi kabi 3 qism
     music: str = "rise"               # qo'shiqdan qaysi joy: rise (avjga ko'tariluvchi) | peak (avjning o'zi)
 
 
@@ -97,6 +98,11 @@ STYLES: list[Style] = [
           "30 soniya, qo'shiqning eng avj joyidan - tez va yorqin. Instagram/Telegram uchun.",
           beats=(4, 4, 2, 2), min_shot=0.5, length=30.0, zoom="mix", zoom_amt=6, trans=(XD, CUT, CUT), hit=WHITE,
           music="peak", look={"Contrast": 15, "Saturation": 120}),
+    Style("klip", "Klip (namunadek)",
+          "Har bitda kesish. Boshida qora fonda tor chiziqli kadrlar, keyin oq-qora yorqin qism, "
+          "chaqnash bilan rangliga o'tadi; doimiy yaqinlashish va blur o'tishlar.",
+          beats=(1, 1, 1, 1), min_shot=0.6, special="klip", zoom="push", zoom_amt=10, punch_amt=14,
+          trans=(CUT, CUT, CUT), hit=WHITE, hit_every=4, look={"Contrast": 20, "Saturation": 105, "Temperature": 6}),
     Style("yoruglik", "Yorug'lik",
           "Light leak va chaqnash o'tishlari, yorqin iliq rang, yumshoq yaqinlashish.",
           beats=(8, 4, 2, 2), slow=0.75, zoom="push", trans=(FX + "light", XD, CUT), hit=FX + "light", hit_every=2,
@@ -115,6 +121,7 @@ _EXTRA = {
     "retro": ((("film grain", "old film", "film damage", "vhs", "grain"), "all"),),
     "glitch": ((("glitch", "rgb split", "chromatic", "digital damage"), "hit"),),
     "reels": (SHAKE,),
+    "klip": (SHAKE,),
     "yoruglik": ((("light leak", "light rays", "lens flare", "flare"), "intro"),
                  (("light leak", "lens flare", "flare", "glow"), "hit")),
 }

@@ -409,6 +409,7 @@ def trailer_fx(cuts: list, style, name: str, fps: Fraction) -> dict:
             "i": i, "speed": getattr(c, "speed", 1.0), "zoom": [[round(t, 3), round(v, 2)] for t, v in getattr(c, "zoom", [])],
             "glitch": bool(getattr(c, "glitch", False)), "hit": bool(getattr(c, "hit", False)),
             "level": getattr(c, "level", "mid"),
+            "look": getattr(c, "look", None), "strip": getattr(c, "strip", None),
             "trans": ({"group": tr[0][len(FX):], "frames": max(2, round(tr[1] * float(fps)))}
                       if tr and tr[0].startswith(FX) else None),
             "rec_in": round(c.rec_in, 3), "rec_out": round(c.rec_out, 3),

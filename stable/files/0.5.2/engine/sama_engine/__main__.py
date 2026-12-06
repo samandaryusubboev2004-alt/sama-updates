@@ -20,6 +20,7 @@ from .smart_cut import CutSettings
 from .probe import probe_audio
 from .sync import _CAM_RE, CHECK, SYNCED, UNSYNCED, ZAPIS_MIN_S, load_clips, sync_to_zapis, synchronize
 from . import trailer_styles
+from .picks import find_picks_dir, is_picks_dir, load_picks
 from .xml_export import sequence_fps, trailer_fx, write_trailer_xml, write_xml
 
 AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}
@@ -134,7 +135,7 @@ def _part_folders(root: Path) -> list[Path]:
         return [root]
     out = []
     for d in sorted(p for p in root.iterdir() if p.is_dir()):
-        if "musiqa" in d.name.lower() or "music" in d.name.lower():
+        if "musiqa" in d.name.lower() or "music" in d.name.lower() or is_picks_dir(d.name):
             continue
         if any(sub.is_dir() and any(ch.isdigit() for ch in sub.name) for sub in d.iterdir()):
             out.append(d)
@@ -162,7 +163,10 @@ def cmd_trailer(args: argparse.Namespace) -> int:
 
     root = Path(args.folder)
     parts_dirs = [Path(p) for p in args.part] if args.part else _part_folders(root)
-    if not parts_dirs:
+    picks_dir = Path(args.picks) if args.picks else find_picks_dir(root)
+    if picks_dir is not None and not picks_dir.is_dir():
+        picks_dir = None
+    if not parts_dirs and picks_dir is None:
         print("Bo'lim papkalari topilmadi (masalan: 'Kuyov navkar', 'Nikoh' ichida 1-kamera, 2-kamera...)")
         return 2
     music_path = _find_music(root, args.music)
@@ -190,6 +194,15 @@ def cmd_trailer(args: argparse.Namespace) -> int:
                                                      workers=args.workers)
         import numpy as np
         parts.append(Part(clips, chapters, tl if tl is not None else np.zeros((0, len(sections.ORDER)))))
+    n_picks = 0
+    if picks_dir is not None:
+        print(f"  Treyler kadrlar papkasi: {picks_dir.name}")
+        fresh = load_picks(picks_dir, parts)
+        n_picks = len(fresh) + sum(1 for p in parts for c in p.clips if getattr(c, "pick", False))
+        if fresh:
+            apply_cleanup(fresh, cfg, hwaccel="auto" if args.gpu else None, workers=args.workers)
+            import numpy as np
+            parts.append(Part(fresh, [], np.zeros((0, len(sections.ORDER)))))
     if not parts:
         print("Video topilmadi.")
         return 1
@@ -222,7 +235,9 @@ def cmd_trailer(args: argparse.Namespace) -> int:
         print(f"  {i:>2}. {_tc(c.rec_in, fps)}  {c.clip.camera}-kamera  {c.clip.name:<28} "
               f"{_tc(c.src_in, fps)} ({c.rec_out - c.rec_in:.2f} s)")
     if args.report:
-        rep = {"name": name, "xml": str(out), "fx": str(fx_path), "style": style.key, "styleName": style.name,
+        used_picks = len({id(c.clip) for c in cuts if getattr(c.clip, "pick", False)})
+        rep = {"name": name, "xml": str(out), "fx": str(fx_path), "picks": n_picks, "picks_used": used_picks,
+               "picks_cuts": sum(1 for c in cuts if getattr(c.clip, "pick", False)), "style": style.key, "styleName": style.name,
                "fps": fps, "music": str(music_path), "tempo": m.tempo, "length": end, "music_offset": moff,
                "cuts": [{"file": str(c.clip.info.path), "camera": c.clip.camera, "src_in": c.src_in,
                          "src_out": c.src_out, "rec_in": c.rec_in, "rec_out": c.rec_out, "speed": c.speed,
@@ -277,6 +292,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--uzunlik", "--length", dest="length", type=float, default=60.0, help="soniya (standart 60)")
     r.add_argument("--stil", "--style", dest="style", default=trailer_styles.DEFAULT,
                    choices=[s.key for s in trailer_styles.STYLES], help="treyler stili")
+    r.add_argument("--tanlangan", "--picks", dest="picks",
+                   help="qo'lda tanlangan kadrlar papkasi (standart: to'y papkasidagi 'Treyler kadrlar')")
     r.add_argument("--boshidan", dest="from_start", action="store_true",
                    help="qo'shiqni boshidan olish (standart: eng yaxshi joyi avtomatik)")
     r.add_argument("--name", help="Sequence nomi (standart: Treyler)")

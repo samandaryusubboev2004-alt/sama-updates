@@ -1,14 +1,14 @@
 {
- "version": "0.5.1",
+ "version": "0.5.2",
  "min_base": "0.2.0",
- "notes": "Tuzatish: panel bo'sh ochilib qolishi. Endi xato bo'lsa ham panel Yangilash tugmasini ko'rsatadi.",
- "date": "2026-12-06T16:49:53Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.5.1/",
+ "notes": "To'y videolar bo'yicha taniladi (bir papkada boshqa to'y - yangi tanga). VIP: cheksiz, tanga yechilmaydi.",
+ "date": "2026-12-06T16:57:53Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.5.2/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "5dc73ba2927deb351f045abb1472efd56e3f19ebde98f55f337c231d3413113e",
+   "sha256": "76f115c26666cac13239b549872f40272b40e6f94537c63286a81d83456f5097",
    "size": 1628
   },
   {
@@ -23,13 +23,13 @@
   },
   {
    "path": "panel/js/account.js",
-   "sha256": "c3150742b05b57cea007ed79edfc86e2ec23c1044c6a47e3ca41c0823a5a8e59",
-   "size": 10768
+   "sha256": "f0c2b2bf4010c8ee0162abb81df4ee14c6b9e02facbdd606748416b365f07fd5",
+   "size": 11468
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "9b31e4d12baf07b703649b58276ef441600ed082b94cc633f466b20a4c31b2d2",
-   "size": 90969
+   "sha256": "7760ae413fed72fdf015f6bc798850f61fd900c755ea4153f8178521c70d79ce",
+   "size": 91608
   },
   {
    "path": "panel/js/demo.js",
@@ -38,8 +38,8 @@
   },
   {
    "path": "panel/js/engine.js",
-   "sha256": "be80d28803c2a8f25acfbd9d01a1c5033b855efc72aee96dc9badb72a1c14c16",
-   "size": 16417
+   "sha256": "d627ed8d377e665d9da9cea309f0efa6c9edf916330531e5e144a13950f2ebcf",
+   "size": 17255
   },
   {
    "path": "panel/js/guard.js",
@@ -58,12 +58,12 @@
   },
   {
    "path": "panel/version.json",
-   "sha256": "219fd18ec5da58ed16ac7af78679dcae57a0af51b1166ead017971884eb0c47b",
+   "sha256": "e1c1113367ca62f8dccdc98616dafa03c9c5fa89ed474b056904407e758bd2f3",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "a5a3490c2a5c7dead50818269dfd2d45a43bf15faefe733d4e003c041098f305",
+   "sha256": "c701c2d3b04860983a384a4a4b6f30d002f340ad1e27ed2c723ebc0292a01dd4",
    "size": 156
   },
   {

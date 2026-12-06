@@ -415,6 +415,7 @@ function sama_trailerFx(fxPath, seqName, seqId) {
         var elist = sama_qeList("e");
         log.push("O'rnatilgan effektlar: " + elist.length);
         var hasLook = sama_keys(fx.look).length > 0;
+        for (i = 0; i < n; i++) if (fx.clips[i].look) hasLook = true;
         var extra = [];
         for (var x = 0; x < (fx.effects || []).length; x++) {
             var en = sama_pickEffect(elist, fx.effects[x].keys);
@@ -425,7 +426,12 @@ function sama_trailerFx(fxPath, seqName, seqId) {
         for (i = 0; i < n; i++) {
             c = fx.clips[i];
             var qi = qitems[i], ti = track.clips[i];
-            if (hasLook) { if (sama_addEffect(qi, ti, "Lumetri Color", fx.look, est)) done.look++; else failed++; }
+            var lk = c.look || fx.look;
+            if (hasLook && sama_keys(lk).length) { if (sama_addEffect(qi, ti, "Lumetri Color", lk, est)) done.look++; else failed++; }
+            if (c.strip !== null && c.strip !== undefined) {      // qora fonda tor vertikal chiziq
+                var w = 12, l = Math.max(0, c.strip * 100 - w), r = Math.max(0, 100 - (c.strip * 100 + w));
+                if (sama_addEffect(qi, ti, "Crop", { "Left": l, "Right": r }, est)) done.extra++; else failed++;
+            }
             if (fx.letterbox) { if (sama_addEffect(qi, ti, "Crop", { "Top": 12.8, "Bottom": 12.8 }, est)) done.extra++; else failed++; }
             if (grainFx) { if (sama_addEffect(qi, ti, grainFx, { "Amount of Noise": fx.grain }, est)) done.extra++; else failed++; }
             if (c.glitch) { if (sama_addEffect(qi, ti, "VR Digital Glitch", null, est)) done.extra++; }
