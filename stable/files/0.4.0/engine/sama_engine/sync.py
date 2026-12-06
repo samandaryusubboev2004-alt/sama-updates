@@ -21,7 +21,7 @@ from typing import Callable, Optional
 import numpy as np
 from scipy import signal
 
-from .audio import FEATURE_RATE, onset_envelope
+from .audio import FEATURE_RATE, envelope_from_rms, rms_envelope
 from .probe import AudioInfo, MediaInfo, list_videos, probe, probe_audio
 
 COARSE = 10                  # 1 kHz -> 100 Hz qo'pol qidiruv uchun
@@ -41,6 +41,9 @@ class Clip:
     info: MediaInfo
     camera: int
     env: np.ndarray = field(repr=False, default_factory=lambda: np.zeros(0, np.float32))
+    rms: np.ndarray = field(repr=False, default_factory=lambda: np.zeros(0, np.float32))
+    loud: Optional[np.ndarray] = field(repr=False, default=None)
+    l1k: Optional[np.ndarray] = field(repr=False, default=None)
     start: Optional[float] = None       # timeline'dagi boshlanishi (soniya)
     status: str = UNSYNCED
     z: float = 0.0                      # eng yaxshi moslashuv ishonchi (cho'qqilar nisbati)
@@ -193,7 +196,8 @@ def load_clips(folder: Path, progress: Callable[[str], None] = print, workers: i
 
     def load_env(c: Clip) -> None:
         if c.info.has_audio:
-            c.env = onset_envelope(c.info.path)
+            c.rms = rms_envelope(c.info.path)
+            c.env = envelope_from_rms(c.rms) if len(c.rms) else c.rms
 
     with ThreadPoolExecutor(max_workers=workers) as ex:
         for i, _ in enumerate(ex.map(load_env, clips), 1):
@@ -340,7 +344,7 @@ def sync_to_zapis(clips: list[Clip], path: Path, progress: Callable[[str], None]
         progress(f"  ! {path.name} juda qisqa ({info.duration / 60:.0f} daq) - zapis emas, e'tiborsiz qoldirildi")
         return None
     progress(f"  Zapis: {path.name} ({info.duration / 3600:.0f} soat {info.duration % 3600 / 60:.0f} daq)")
-    zenv = onset_envelope(path)
+    zenv = envelope_from_rms(rms_envelope(path))
     if not len(zenv):
         progress("  ! Zapisda ovoz yo'q (jimjitlik)")
         return None

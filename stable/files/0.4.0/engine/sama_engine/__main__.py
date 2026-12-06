@@ -14,11 +14,13 @@ import time
 from pathlib import Path
 
 from . import multicam, sections
+from .align import align
 from .cleanup import apply_cleanup
 from .smart_cut import CutSettings
 from .probe import probe_audio
 from .sync import _CAM_RE, CHECK, SYNCED, UNSYNCED, ZAPIS_MIN_S, load_clips, sync_to_zapis, synchronize
-from .xml_export import write_trailer_xml, write_xml
+from . import trailer_styles
+from .xml_export import sequence_fps, trailer_fx, write_trailer_xml, write_xml
 
 AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}
 
@@ -54,14 +56,10 @@ def cmd_sync(args: argparse.Namespace) -> int:
         return 1
     step(f"Sinxronlanmoqda: {len(clips)} klip, kameralar: {sorted({c.camera for c in clips})}"
          + (" + zapis" if zapis_path else ""))
-    synchronize(clips)
-    zapis = None
-    if zapis_path:
-        if zapis_path.is_file():
-            zapis = sync_to_zapis(clips, zapis_path, workers=args.workers,
-                                  min_duration=getattr(args, "zapis_min", None) or ZAPIS_MIN_S)
-        else:
-            print(f"  ! Zapis topilmadi: {zapis_path}")
+    if zapis_path and not zapis_path.is_file():
+        print(f"  ! Zapis topilmadi: {zapis_path}")
+        zapis_path = None
+    zapis = align(clips, zapis_path, min_zapis=getattr(args, "zapis_min", None) or ZAPIS_MIN_S)
     if cut:
         step(f"Aqlli kesish (sezgirlik {args.sensitivity}){' + GPU' if args.gpu else ''}")
         cfg = CutSettings(sensitivity=args.sensitivity, remove_static=args.static)
@@ -92,7 +90,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
     write_xml(clips, name, out, remove_bad=getattr(args, "remove", False), chapters=chapters,
               zapis=zapis, shots=shots)
 
-    fps = float(clips[0].info.fps)
+    fps = float(sequence_fps(clips))
     counts = {s: sum(c.status == s for c in clips) for s in (SYNCED, CHECK, UNSYNCED)}
     print(f"\nTayyor ({time.time() - t0:.0f} s): {len(clips)} klip | "
           f"{counts[SYNCED]} aniq | {counts[CHECK]} tekshiring | {counts[UNSYNCED]} sinxron yo'q (qizil)")
@@ -160,7 +158,7 @@ def _find_music(root: Path, given: str | None) -> Path | None:
 
 def cmd_trailer(args: argparse.Namespace) -> int:
     from .music import analyze_music
-    from .trailer import Part, candidates, plan
+    from .trailer import Part, candidates, music_window, plan
 
     root = Path(args.folder)
     parts_dirs = [Path(p) for p in args.part] if args.part else _part_folders(root)
@@ -184,7 +182,7 @@ def cmd_trailer(args: argparse.Namespace) -> int:
         if not clips:
             print("  ! video yo'q, o'tkazib yuborildi")
             continue
-        synchronize(clips)
+        align(clips)
         apply_cleanup(clips, cfg, hwaccel="auto" if args.gpu else None, workers=args.workers)
         chapters, tl = ([], None)
         if sections.available():
@@ -197,14 +195,24 @@ def cmd_trailer(args: argparse.Namespace) -> int:
         return 1
     print(f"[{N - 1}/{N}] Eng yaxshi lahzalar tanlanmoqda va musiqaga terilmoqda")
     cands = candidates(parts)
-    cuts, end = plan(m, cands, target=args.length)
     all_clips = [c for p in parts for c in p.clips]
+    seq_fps = sequence_fps(all_clips)
+    style = trailer_styles.get(args.style)
+    print(f"  Stil: {style.name}")
+    moff, song_len = 0.0, m.duration
+    if style.length:                               # qisqa treyler - qo'shiqning avj joyidan
+        m, moff = music_window(m_full, style.length)
+        if moff:
+            print(f"  Qo'shiqning {moff:.0f}-soniyasidan (eng avj joyi)")
+    cuts, end = plan(m, cands, target=args.length, style=style, fps=float(seq_fps))
     ref = max(all_clips, key=lambda c: c.info.width * c.info.height).info
     name = args.name or "Treyler"
     out = Path(args.out) if args.out else root / f"{name}_sama.xml"
     print(f"[{N}/{N}] Premiere XML yozilmoqda: {out}")
-    write_trailer_xml(out, cuts=cuts, music_path=music_path, music_duration=m.duration, end=end,
-                      name=name, fps=ref.fps, width=ref.width, height=ref.height)
+    write_trailer_xml(out, cuts=cuts, music_path=music_path, music_duration=song_len, end=end,
+                      name=name, fps=seq_fps, width=ref.width, height=ref.height, music_offset=moff)
+    fx_path = out.with_name(out.stem + ".fx.json")
+    fx_path.write_text(json.dumps(trailer_fx(cuts, style, name, seq_fps), ensure_ascii=False), encoding="utf-8")
     fps = float(ref.fps)
     print(f"\nTayyor ({time.time() - t0:.0f} s): treyler {end:.1f} s, {len(cuts)} kadr, "
           f"temp {m.tempo:.0f} BPM")
@@ -212,9 +220,11 @@ def cmd_trailer(args: argparse.Namespace) -> int:
         print(f"  {i:>2}. {_tc(c.rec_in, fps)}  {c.clip.camera}-kamera  {c.clip.name:<28} "
               f"{_tc(c.src_in, fps)} ({c.rec_out - c.rec_in:.2f} s)")
     if args.report:
-        rep = {"name": name, "xml": str(out), "fps": fps, "music": str(music_path), "tempo": m.tempo, "length": end,
+        rep = {"name": name, "xml": str(out), "fx": str(fx_path), "style": style.key, "styleName": style.name,
+               "fps": fps, "music": str(music_path), "tempo": m.tempo, "length": end, "music_offset": moff,
                "cuts": [{"file": str(c.clip.info.path), "camera": c.clip.camera, "src_in": c.src_in,
-                         "src_out": c.src_out, "rec_in": c.rec_in, "rec_out": c.rec_out} for c in cuts]}
+                         "src_out": c.src_out, "rec_in": c.rec_in, "rec_out": c.rec_out, "speed": c.speed,
+                         "trans": c.trans_in[0] if c.trans_in else "", "zoom": bool(c.zoom)} for c in cuts]}
         Path(args.report).write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
 
@@ -263,6 +273,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="Bo'lim papkasi (bir necha marta berish mumkin; standart: avtomatik)")
     r.add_argument("--musiqa", "--music", dest="music", help="Qo'shiq fayli")
     r.add_argument("--uzunlik", "--length", dest="length", type=float, default=60.0, help="soniya (standart 60)")
+    r.add_argument("--stil", "--style", dest="style", default=trailer_styles.DEFAULT,
+                   choices=[s.key for s in trailer_styles.STYLES], help="treyler stili")
     r.add_argument("--name", help="Sequence nomi (standart: Treyler)")
     r.add_argument("--out", help="XML fayl yo'li")
     r.add_argument("--report", help="JSON hisobot yo'li")

@@ -33,6 +33,26 @@ def path_url(p: Path) -> str:
     return "file://localhost" + quote(s, safe="/:")
 
 
+def _file_rate(info) -> str:
+    """Faylning o'z kadr tezligi (timeline'nikidan farq qilishi mumkin: 25 va 29.97)."""
+    tb, ntsc = _rate(info.fps)
+    return f"<rate><timebase>{tb}</timebase><ntsc>{'TRUE' if ntsc else 'FALSE'}</ntsc></rate>"
+
+
+def seq_frames(c, f: float) -> int:
+    """Klip uzunligi TIMELINE kadrlarida. Fayl boshqa tezlikda bo'lsa ham
+    (masalan 29.97 kamera 25 kadrli timeline'da) uzunlik soniya bo'yicha hisoblanadi."""
+    return int(round(c.duration * f))
+
+
+def sequence_fps(clips) -> Fraction:
+    """Timeline tezligi: eng ko'p yozilgan tezlik (davomiylik bo'yicha)."""
+    tot: dict = {}
+    for c in clips:
+        tot[c.info.fps] = tot.get(c.info.fps, 0.0) + c.duration
+    return max(tot, key=tot.get)
+
+
 def _allocate_tracks(clips: list[Clip], fps: Fraction) -> list[tuple[int, list[Clip]]]:
     """Har bir kamera uchun trek(lar). Bitta kameraning kliplari ustma-ust
     tushsa (masalan, sinxron yo'q klip), ular qo'shimcha trekka o'tkaziladi."""
@@ -43,7 +63,7 @@ def _allocate_tracks(clips: list[Clip], fps: Fraction) -> list[tuple[int, list[C
             s = round(c.start * float(fps))
             for lane in lanes:
                 last = lane[-1]
-                if round(last.start * float(fps)) + last.info.frames <= s:
+                if round(last.start * float(fps)) + seq_frames(last, float(fps)) <= s:
                     lane.append(c)
                     break
             else:
@@ -58,7 +78,7 @@ def _video_pieces(c: Clip, f: float, remove_bad: bool,
 
     shots berilsa (kamera tanlash): klip tanlov chegaralarida ham bo'linadi va
     shu kamera tanlangan bo'lakkina "tanlangan" bo'ladi."""
-    total = c.info.frames
+    total = seq_frames(c, f)
     cuts = {0, total}
     for seg in c.bad:
         cuts.add(min(total, max(0, round(seg.start * f))))
@@ -102,7 +122,7 @@ def build_xml(clips: list[Clip], name: str, fps: Fraction | None = None, remove_
     shots (multicam.Shot): kamera tanlovi - tanlanmagan bo'laklar o'chirilgan holda qoladi."""
     if not clips:
         raise ValueError("Kliplar yo'q")
-    fps = fps or clips[0].info.fps
+    fps = fps or sequence_fps(clips)
     tb, ntsc = _rate(fps)
     rate = f"<rate><timebase>{tb}</timebase><ntsc>{'TRUE' if ntsc else 'FALSE'}</ntsc></rate>"
     ref = clips[0].info
@@ -110,7 +130,7 @@ def build_xml(clips: list[Clip], name: str, fps: Fraction | None = None, remove_
     f = float(fps)
 
     tracks = _allocate_tracks(clips, fps)
-    seq_len = max(round(c.start * f) + c.info.frames for c in clips)
+    seq_len = max(round(c.start * f) + seq_frames(c, f) for c in clips)
     file_ids = {id(c): f"file-{i + 1}" for i, c in enumerate(clips)}
     written_files: set[int] = set()
 
@@ -126,9 +146,9 @@ def build_xml(clips: list[Clip], name: str, fps: Fraction | None = None, remove_
                      f"</samplerate></samplecharacteristics><channelcount>{max(1, info.audio_channels)}"
                      f"</channelcount></audio>")
         return (f'<file id="{fid}"><name>{escape(info.path.name)}</name>'
-                f"<pathurl>{escape(path_url(info.path))}</pathurl>{rate}"
+                f"<pathurl>{escape(path_url(info.path))}</pathurl>{_file_rate(info)}"
                 f"<duration>{info.frames}</duration>"
-                f"<media><video><samplecharacteristics>{rate}<width>{info.width}</width>"
+                f"<media><video><samplecharacteristics>{_file_rate(info)}<width>{info.width}</width>"
                 f"<height>{info.height}</height></samplecharacteristics></video>{audio}</media></file>")
 
     def label(c: Clip, bad: Segment | None) -> str:
@@ -196,14 +216,14 @@ def build_xml(clips: list[Clip], name: str, fps: Fraction | None = None, remove_
                if kind == "audio" else "")
         return (f'<clipitem id="{cid}"><name>{escape(c.name)}</name>'
                 f"<enabled>{'TRUE' if enabled else 'FALSE'}</enabled>"
-                f"<duration>{c.info.frames}</duration>{rate}<start>{start}</start><end>{start + b - a}</end>"
+                f"<duration>{seq_frames(c, f)}</duration>{rate}<start>{start}</start><end>{start + b - a}</end>"
                 f"<in>{a}</in><out>{b}</out>{file_el(c)}{src}{extra}</clipitem>")
 
     video_tracks = ""
     for vt in v_items:
         body, seen = "", set()
         for (c, a, b, bad, cid, chosen) in vt:
-            whole = a == 0 and b == c.info.frames
+            whole = a == 0 and b == seq_frames(c, f)
             lk = link_xml(cid, a_pos[id(c)][2]) if whole and id(c) in a_pos else ""
             on = bad is None and chosen and (shots is None or c.status != UNSYNCED)
             body += item(c, cid, a, b, "video", on,
@@ -211,7 +231,7 @@ def build_xml(clips: list[Clip], name: str, fps: Fraction | None = None, remove_
             seen.add(id(c))
         video_tracks += f"<track>{body}</track>"
 
-    whole_vid = {id(c): cid for vt in v_items for (c, a, b, bad, cid, _) in vt if a == 0 and b == c.info.frames}
+    whole_vid = {id(c): cid for vt in v_items for (c, a, b, bad, cid, _) in vt if a == 0 and b == seq_frames(c, f)}
 
     # zapis: kamera ovozi faqat zapis qoplamagan joylarda yoqiq qoladi
     z_a = z_b = 0
@@ -221,7 +241,7 @@ def build_xml(clips: list[Clip], name: str, fps: Fraction | None = None, remove_
 
     def covered(c: Clip) -> bool:
         s0 = round(c.start * f)
-        return zapis is not None and z_a <= s0 + 2 and s0 + c.info.frames <= z_b + 2
+        return zapis is not None and z_a <= s0 + 2 and s0 + seq_frames(c, f) <= z_b + 2
 
     audio_tracks = ""
     if zapis is not None:
@@ -243,7 +263,7 @@ def build_xml(clips: list[Clip], name: str, fps: Fraction | None = None, remove_
         body = ""
         for (c, cid) in at:
             lk = link_xml(whole_vid[id(c)], cid) if id(c) in whole_vid else ""
-            body += item(c, cid, 0, c.info.frames, "audio", not covered(c), lk + label(c, None))
+            body += item(c, cid, 0, seq_frames(c, f), "audio", not covered(c), lk + label(c, None))
         audio_tracks += f"<track>{body}<outputchannelindex>1</outputchannelindex></track>"
 
     # bo'lim markerlari: Premiere'da timeline ustida oraliq (range) marker bo'lib ko'rinadi
@@ -284,8 +304,12 @@ def _audio_file_el(fid: str, path: Path, frames: int, rate: str) -> str:
             f"</samplecharacteristics><channelcount>2</channelcount></audio></media></file>")
 
 
+XML_TRANSITIONS = {"xd": "Cross Dissolve", "white": "Dip to White", "black": "Dip to Black"}
+
+
 def build_trailer_xml(cuts: list, music_path: Path, music_duration: float, end: float, name: str,
-                      fps: Fraction, width: int = 1920, height: int = 1080, fade_s: float = 2.0) -> str:
+                      fps: Fraction, width: int = 1920, height: int = 1080, fade_s: float = 2.0,
+                      music_offset: float = 0.0) -> str:
     """Treyler sequence'i: V1 - kadrlar (bitlarga terilgan), A1 - musiqa (oxirida so'nadi)."""
     tb, ntsc = _rate(fps)
     rate = f"<rate><timebase>{tb}</timebase><ntsc>{'TRUE' if ntsc else 'FALSE'}</ntsc></rate>"
@@ -294,9 +318,9 @@ def build_trailer_xml(cuts: list, music_path: Path, music_duration: float, end: 
     files: dict[int, str] = {}
     body = ""
 
-    def dissolve(a: int, b: int, align: str) -> str:
+    def dissolve(a: int, b: int, align: str, kind: str = "Cross Dissolve") -> str:
         return (f"<transitionitem><start>{a}</start><end>{b}</end><alignment>{align}</alignment>{rate}"
-                "<effect><name>Cross Dissolve</name><effectid>Cross Dissolve</effectid>"
+                f"<effect><name>{kind}</name><effectid>{kind}</effectid>"
                 "<effectcategory>Dissolve</effectcategory><effecttype>transition</effecttype>"
                 "<mediatype>video</mediatype></effect></transitionitem>")
 
@@ -307,6 +331,10 @@ def build_trailer_xml(cuts: list, music_path: Path, music_duration: float, end: 
         a, b = round(c.rec_in * f), round(c.rec_out * f)
         sin = round(c.src_in * f)
         sout = sin + (b - a)
+        tr = getattr(c, "trans_in", None)
+        if tr and tr[0] in XML_TRANSITIONS and i > 1:
+            h = max(1, round(tr[1] * f / 2))
+            body += dissolve(a - h, a + h, "center", XML_TRANSITIONS[tr[0]])
         key = id(clip)
         if key in files:
             fel = f'<file id="{files[key]}"/>'
@@ -314,27 +342,30 @@ def build_trailer_xml(cuts: list, music_path: Path, music_duration: float, end: 
             files[key] = f"file-{len(files) + 1}"
             info = clip.info
             fel = (f'<file id="{files[key]}"><name>{escape(info.path.name)}</name>'
-                   f"<pathurl>{escape(path_url(info.path))}</pathurl>{rate}<duration>{info.frames}</duration>"
-                   f"<media><video><samplecharacteristics>{rate}<width>{info.width}</width>"
+                   f"<pathurl>{escape(path_url(info.path))}</pathurl>{_file_rate(info)}<duration>{info.frames}</duration>"
+                   f"<media><video><samplecharacteristics>{_file_rate(info)}<width>{info.width}</width>"
                    f"<height>{info.height}</height></samplecharacteristics></video></media></file>")
         body += (f'<clipitem id="clipitem-{i}"><name>{escape(clip.name)}</name><enabled>TRUE</enabled>'
-                 f"<duration>{clip.info.frames}</duration>{rate}<start>{a}</start><end>{b}</end>"
+                 f"<duration>{seq_frames(clip, f)}</duration>{rate}<start>{a}</start><end>{b}</end>"
                  f"<in>{sin}</in><out>{sout}</out>{fel}"
                  f"<labels><label2>{LABEL_BY_CAMERA.get(clip.camera, 'Iris')}</label2></labels></clipitem>")
     body += dissolve(seq_len - round(1.0 * f), seq_len, "end")   # qora ekranga yopilish
 
     mframes = round(music_duration * f)
+    moff = round(music_offset * f)            # qo'shiqning qaysi joyidan (Reels: avj joyi)
     fade_from = max(0, seq_len - round(fade_s * f))
     levels = ("<filter><effect><name>Audio Levels</name><effectid>audiolevels</effectid>"
               "<effectcategory>audiolevels</effectcategory><effecttype>audiolevels</effecttype>"
               "<mediatype>audio</mediatype><parameter><parameterid>level</parameterid><name>Level</name>"
               "<valuemin>0</valuemin><valuemax>3.98109</valuemax><value>1</value>"
-              f"<keyframe><when>{fade_from}</when><value>1</value></keyframe>"
-              f"<keyframe><when>{seq_len}</when><value>0</value></keyframe>"
+              + (f"<keyframe><when>{moff}</when><value>0</value></keyframe>"
+                 f"<keyframe><when>{moff + round(0.3 * f)}</when><value>1</value></keyframe>" if moff else "")
+              + f"<keyframe><when>{moff + fade_from}</when><value>1</value></keyframe>"
+              f"<keyframe><when>{moff + seq_len}</when><value>0</value></keyframe>"
               "</parameter></effect></filter>")
     music = (f'<clipitem id="clipitem-music"><name>{escape(music_path.name)}</name><enabled>TRUE</enabled>'
              f"<duration>{mframes}</duration>{rate}<start>0</start><end>{seq_len}</end>"
-             f"<in>0</in><out>{seq_len}</out>{_audio_file_el('file-music', music_path, mframes, rate)}"
+             f"<in>{moff}</in><out>{moff + seq_len}</out>{_audio_file_el('file-music', music_path, mframes, rate)}"
              f"<sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack>{levels}"
              f"</clipitem>")
 
@@ -355,3 +386,22 @@ def write_trailer_xml(out: Path, **kw) -> None:
     tmp = out.with_name(out.name + ".tmp")
     tmp.write_text(build_trailer_xml(**kw), encoding="utf-8")
     os.replace(tmp, out)
+
+
+def trailer_fx(cuts: list, style, name: str, fps: Fraction) -> dict:
+    """Premiere'ga import qilingandan keyin panel qo'llaydigan ishlar (host.jsx: sama_trailerFx).
+    Klip tartibi = V1 dagi tartib."""
+    from .trailer_styles import FX, TRANSITION_GROUPS
+    clips = []
+    for i, c in enumerate(cuts):
+        tr = getattr(c, "trans_in", None)
+        clips.append({
+            "i": i, "speed": getattr(c, "speed", 1.0), "zoom": [[round(t, 3), round(v, 2)] for t, v in getattr(c, "zoom", [])],
+            "glitch": bool(getattr(c, "glitch", False)),
+            "trans": ({"group": tr[0][len(FX):], "frames": max(2, round(tr[1] * float(fps)))}
+                      if tr and tr[0].startswith(FX) else None),
+            "rec_in": round(c.rec_in, 3), "rec_out": round(c.rec_out, 3),
+        })
+    return {"version": 1, "sequence": name, "style": style.key, "styleName": style.name, "fps": float(fps),
+            "look": style.look, "letterbox": style.letterbox, "grain": style.grain,
+            "groups": TRANSITION_GROUPS, "clips": clips}

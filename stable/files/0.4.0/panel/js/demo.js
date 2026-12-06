@@ -126,8 +126,8 @@
           app.enqueue("p:Nikoh");
           app.enqueue("trailer");
         }
-        var m = /tab=(\w+)/.exec(location.hash);
-        if (m) app.setTab(m[1]);
+        var m = /go=(\w+)/.exec(location.hash);
+        if (m) app.go(m[1]);
       }
     };
   }
