@@ -1,14 +1,14 @@
 {
- "version": "0.4.0",
+ "version": "0.4.1",
  "min_base": "0.2.0",
- "notes": "Treylerga 10 xil stil qo'shildi: Klassik, Energiya, Hissiy, Ko'tariluvchi, AEJuice, Kino, Retro, Glitch, Reels 30 s, Yorug'lik. Zoom, slow-mo, o'tishlar, rang va o'rnatilgan plaginlar (AEJuice va b.) ishlatiladi.",
- "date": "2026-12-06T10:13:19Z",
- "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.0/",
+ "notes": "Treyler: 'yaroqli kadrlar yetmadi' xatosi tuzatildi - uzun kadrli stillarda material yetmasa kadr bitga bo'linadi.",
+ "date": "2026-12-06T10:18:58Z",
+ "base_url": "https://raw.githubusercontent.com/samandaryusubboev2004-alt/sama-updates/main/stable/files/0.4.1/",
  "installer_url": "",
  "files": [
   {
    "path": "panel/CSXS/manifest.xml",
-   "sha256": "14657c968b896c8ec3c58b23f4462c32bfafa35786bc40b9e6ac24aca29fc58f",
+   "sha256": "4ec292a99a2b8acec1879aa88f36e7be529218bcdc54bf6c684a5b2943311201",
    "size": 1628
   },
   {
@@ -23,7 +23,7 @@
   },
   {
    "path": "panel/js/app.js",
-   "sha256": "5ff28778cf7f5a5438e45c7bd0dd62b239b34343ac9dbc3a7b9d315142399015",
+   "sha256": "72dab02ad8428fcc480092c681a02a87b48336961030ef87339e3adce3437e4c",
    "size": 77168
   },
   {
@@ -48,12 +48,12 @@
   },
   {
    "path": "panel/version.json",
-   "sha256": "6498187b86277cee55ef3ec6c2638dfeab8db0968f3229a25eb3447360c003d6",
+   "sha256": "3e984a22ec92f310aebe9ef8397d31ebad6f20486d63994bff6c002ddeaa8891",
    "size": 21
   },
   {
    "path": "engine/sama_engine/__init__.py",
-   "sha256": "2e46627ec81d1f55f6e1249ecf159cda24a4852763323b0add3bb6b91544404c",
+   "sha256": "79229624297d05512e4359b683331195050fc111aea795b7758cb70e6b1e8475",
    "size": 156
   },
   {
@@ -118,8 +118,8 @@
   },
   {
    "path": "engine/sama_engine/trailer.py",
-   "sha256": "83b8ae444ef1acb35e60f4aab6c29a590bc0f13ffac331ea41cae8f8a170ee65",
-   "size": 13430
+   "sha256": "044dee5c7cbbd9d3b8c4cb3da3e818c64d2e0afd352021970ad2bd1103741ed5",
+   "size": 14123
   },
   {
    "path": "engine/sama_engine/trailer_styles.py",
